@@ -8,7 +8,7 @@ enum TcThemeId {
   dracula('dracula', 'Dracula', Color(0xFFFF79C6), Brightness.dark),
   emerald('emerald', 'Emerald', Color(0xFF10B981), Brightness.dark),
   classicTc('classic_tc', 'TC Blue', Color(0xFF00E5FF), Brightness.dark),
-  solarDay('solar_day', 'Solar Day', Color(0xFF2563EB), Brightness.light);
+  solarDay('solar_day', 'Solar Day', Color(0xFFD97706), Brightness.light);
 
   final String key;
   final String shortLabel;
@@ -112,7 +112,7 @@ class TcThemePalette {
   Color get rowCursorBg {
     switch (id) {
       case TcThemeId.solarDay:
-        return const Color(0xFFDBEAFE);
+        return const Color(0xFFECE9E0);
       case TcThemeId.cyberDark:
         return const Color(0xFF17263C);
       case TcThemeId.tokyoNight:
@@ -245,36 +245,36 @@ class TcThemePalette {
         return const TcThemePalette(
           id: TcThemeId.solarDay,
           brightness: Brightness.light,
-          windowBg: Color(0xFFE2E8F0),
-          toolbarBg: Color(0xFFF1F5F9),
+          windowBg: Color(0xFFEBE8E1),
+          toolbarBg: Color(0xFFF6F4EF),
           paneBgEven: Color(0xFFFFFFFF),
-          paneBgOdd: Color(0xFFF8FAFC),
-          headerBg: Color(0xFFE2E8F0),
-          footerBg: Color(0xFFF1F5F9),
-          dividerColor: Color(0xFFCBD5E1),
-          activeBorder: Color(0xFF2563EB),
-          inactiveBorder: Color(0xFFCBD5E1),
-          cursorActiveBg: Color(0xFF2563EB),
-          cursorActiveBorder: Color(0xFF1D4ED8),
+          paneBgOdd: Color(0xFFFAF9F5),
+          headerBg: Color(0xFFEEECE5),
+          footerBg: Color(0xFFF4F2EC),
+          dividerColor: Color(0xFFD6D3CB),
+          activeBorder: Color(0xFF9CA3AF),
+          inactiveBorder: Color(0xFFD6D3CB),
+          cursorActiveBg: Color(0xFF1D6F6A),
+          cursorActiveBorder: Color(0xFF155E59),
           cursorActiveText: Color(0xFFFFFFFF),
-          cursorInactiveBg: Color(0xFFDBEAFE),
+          cursorInactiveBg: Color(0xFFE7E5DE),
           selectedRowBg: Color(0xFFFEF3C7),
           selectedText: Color(0xFFB45309),
-          primaryAccent: Color(0xFF2563EB),
-          secondaryAccent: Color(0xFF7C3AED),
-          dirText: Color(0xFF1D4ED8),
-          dirIcon: Color(0xFF2563EB),
-          fileImportantText: Color(0xFF0F172A),
+          primaryAccent: Color(0xFF1D6F6A),
+          secondaryAccent: Color(0xFF6D597A),
+          dirText: Color(0xFF1C1917),
+          dirIcon: Color(0xFFC87D16),
+          fileImportantText: Color(0xFF1C1917),
           execText: Color(0xFF15803D),
           archiveText: Color(0xFFB45309),
-          codeText: Color(0xFF0D9488),
+          codeText: Color(0xFF0F766E),
           systemsCodeText: Color(0xFFC2410C),
           mediaText: Color(0xFFBE185D),
-          semiHighlightedText: Color(0xFF334155),
+          semiHighlightedText: Color(0xFF44403C),
           largeSizeText: Color(0xFFD97706),
-          extBadgeText: Color(0xFF1D4ED8),
-          mutedText: Color(0xFF64748B),
-          hiddenFileText: Color(0xFF94A3B8),
+          extBadgeText: Color(0xFF57534E),
+          mutedText: Color(0xFF78716C),
+          hiddenFileText: Color(0xFFA8A29E),
           dangerColor: Color(0xFFDC2626),
         );
 
@@ -394,7 +394,7 @@ class TcThemePalette {
   /// Resolves the semantic category color (Plan A) for icons, `.ext`, and badges
   Color resolveCategoryColor(DirEntryModel entry) {
     if (entry.selected) return selectedText;
-    if (entry.isParent) return primaryAccent;
+    if (entry.isParent) return semiHighlightedText;
     if (entry.isAppBundle) return execText;
     if (entry.isDir) return dirIcon;
     if (entry.isHidden) return hiddenFileText;
@@ -403,9 +403,9 @@ class TcThemePalette {
     if (_execExts.contains(ext) || entry.isExecutableScript) return execText;
     if (_systemsExts.contains(ext)) return systemsCodeText;
     if (_codeExts.contains(ext)) return codeText;
-    if (_docConfigExts.contains(ext)) return secondaryAccent;
+    if (_docConfigExts.contains(ext)) return semiHighlightedText;
     if (_mediaExts.contains(ext)) return mediaText;
-    return primaryAccent;
+    return mutedText;
   }
 
   /// Plan A Semantic Foreground: folders & app bundles get semantic color, files stay crisp high-contrast
@@ -414,7 +414,7 @@ class TcThemePalette {
     required bool isActiveCursor,
   }) {
     if (entry.selected) return selectedText;
-    if (entry.isParent) return primaryAccent;
+    if (entry.isParent) return semiHighlightedText;
     if (entry.isHidden) return hiddenFileText;
     if (entry.isAppBundle) return execText;
     if (entry.isDir) return dirText;

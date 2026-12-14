@@ -30,8 +30,10 @@ class MacosPaneView extends StatelessWidget {
     final paneDropHover = controller.dropHoverForPane(side);
     final borderColor = paneDropHover != null
         ? resolveDropHoverColor(p, paneDropHover)
-        : (isActive ? p.activeBorder : p.inactiveBorder);
-    final borderWidth = paneDropHover != null ? 2.2 : (isActive ? 1.8 : 1.0);
+        : (isActive
+              ? p.activeBorder.withValues(alpha: p.isLight ? 0.85 : 0.45)
+              : p.inactiveBorder);
+    final borderWidth = paneDropHover != null ? 2.2 : (isActive ? 1.2 : 1.0);
     final sideTitle = side == PaneSide.left ? 'Left Pane' : 'Right Pane';
 
     return FerroDropZone(
@@ -113,7 +115,7 @@ class MacosPaneView extends StatelessWidget {
                 );
                 final tabAccent = selected && isActive
                     ? p.primaryAccent
-                    : p.secondaryAccent;
+                    : p.mutedText.withValues(alpha: 0.4);
                 final tabZoneId = 'tab:${side.name}:$idx';
 
                 return FerroDropZone(
@@ -184,16 +186,18 @@ class MacosPaneView extends StatelessWidget {
                                         vertical: 1.5,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: selected && isActive
-                                            ? p.primaryAccent
-                                            : p.paneBgOdd,
+                                        color: p.paneBgOdd,
                                         borderRadius: BorderRadius.circular(4),
+                                        border: Border.all(
+                                          color: p.dividerColor,
+                                          width: 0.8,
+                                        ),
                                       ),
                                       child: Text(
                                         '${idx + 1}',
                                         style: TextStyle(
-                                          color: selected && isActive
-                                              ? p.cursorActiveText
+                                          color: selected
+                                              ? p.semiHighlightedText
                                               : p.mutedText,
                                           fontSize: 10,
                                           fontFamily: 'Menlo',
@@ -242,17 +246,14 @@ class MacosPaneView extends StatelessWidget {
                                                       vertical: 0.5,
                                                     ),
                                                 decoration: BoxDecoration(
-                                                  color: p.primaryAccent
-                                                      .withValues(alpha: 0.14),
+                                                  color: p.paneBgOdd,
                                                   borderRadius:
                                                       BorderRadius.circular(4),
                                                 ),
                                                 child: Text(
                                                   '${t.itemCount}',
                                                   style: TextStyle(
-                                                    color: selected
-                                                        ? p.primaryAccent
-                                                        : p.mutedText,
+                                                    color: p.mutedText,
                                                     fontSize: 9.5,
                                                     fontFamily: 'Menlo',
                                                     fontWeight: FontWeight.w600,
@@ -305,9 +306,9 @@ class MacosPaneView extends StatelessWidget {
             minimumSize: const Size(28, 28),
             onPressed: () => controller.addNewTab(side: side),
             child: Icon(
-              CupertinoIcons.plus_circle_fill,
+              CupertinoIcons.plus_circle,
               size: 15,
-              color: p.primaryAccent,
+              color: p.semiHighlightedText,
             ),
           ),
         ],
@@ -355,17 +356,19 @@ class MacosPaneView extends StatelessWidget {
             margin: const EdgeInsets.only(right: 6),
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
             decoration: BoxDecoration(
-              color: isActive ? p.primaryAccent : p.paneBgOdd,
+              color: isActive ? p.paneBgEven : p.paneBgOdd,
               borderRadius: BorderRadius.circular(4),
               border: Border.all(
-                color: isActive ? p.primaryAccent : p.dividerColor,
+                color: isActive
+                    ? p.primaryAccent.withValues(alpha: 0.55)
+                    : p.dividerColor,
                 width: 1,
               ),
             ),
             child: Text(
               isActive ? '● $sideLabel' : '○ $sideLabel',
               style: TextStyle(
-                color: isActive ? p.cursorActiveText : p.mutedText,
+                color: isActive ? p.fileImportantText : p.mutedText,
                 fontSize: 10,
                 fontFamily: 'Menlo',
                 fontWeight: FontWeight.w700,
@@ -382,7 +385,7 @@ class MacosPaneView extends StatelessWidget {
               child: Icon(
                 CupertinoIcons.arrow_turn_up_left,
                 size: 13,
-                color: p.primaryAccent,
+                color: p.semiHighlightedText,
               ),
             ),
           ),
@@ -480,10 +483,10 @@ class MacosPaneView extends StatelessWidget {
                           child: Text(
                             rootLabel,
                             style: TextStyle(
-                              color: hCol ?? p.primaryAccent,
+                              color: hCol ?? p.semiHighlightedText,
                               fontSize: 11.5,
                               fontFamily: 'Menlo',
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
@@ -533,20 +536,25 @@ class MacosPaneView extends StatelessWidget {
                                   color: hCol != null
                                       ? hCol.withValues(alpha: 0.22)
                                       : (i == segments.length - 1 && isActive
-                                            ? p.primaryAccent
+                                            ? p.paneBgEven
                                             : p.paneBgOdd),
                                   borderRadius: BorderRadius.circular(4),
                                   border: hCol != null
                                       ? Border.all(color: hCol, width: 1.2)
-                                      : null,
+                                      : (i == segments.length - 1 && isActive
+                                            ? Border.all(
+                                                color: p.dividerColor,
+                                                width: 1,
+                                              )
+                                            : null),
                                 ),
                                 child: Text(
                                   segments[i],
                                   style: TextStyle(
                                     color: hCol != null
                                         ? p.fileImportantText
-                                        : (i == segments.length - 1 && isActive
-                                              ? p.cursorActiveText
+                                        : (i == segments.length - 1
+                                              ? p.fileImportantText
                                               : p.semiHighlightedText),
                                     fontSize: 11.5,
                                     fontWeight: (i == segments.length - 1 ||
@@ -685,7 +693,7 @@ class MacosPaneView extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              color: isSorted ? p.primaryAccent : p.semiHighlightedText,
+              color: isSorted ? p.fileImportantText : p.mutedText,
               fontSize: 11,
               fontWeight: isSorted ? FontWeight.w700 : FontWeight.w500,
             ),
@@ -1158,7 +1166,7 @@ class _MacosFileRow extends StatelessWidget {
                       color: (isRenaming || entry.selected)
                           ? palette.selectedText
                           : palette.primaryAccent,
-                      width: 4.0,
+                      width: 3.0,
                     ),
                   )
                 : null,
@@ -1239,14 +1247,14 @@ class _MacosFileRow extends StatelessWidget {
                                   color: palette.paneBgEven,
                                   borderRadius: BorderRadius.circular(4),
                                   border: Border.all(
-                                    color: palette.secondaryAccent,
+                                    color: palette.dividerColor,
                                     width: 1,
                                   ),
                                 ),
                                 child: Text(
                                   '✎ Rename',
                                   style: TextStyle(
-                                    color: palette.secondaryAccent,
+                                    color: palette.semiHighlightedText,
                                     fontSize: 9.5,
                                     fontFamily: 'Menlo',
                                     fontWeight: FontWeight.w600,

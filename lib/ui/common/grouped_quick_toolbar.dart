@@ -390,7 +390,9 @@ class _GroupedQuickToolbarState extends State<GroupedQuickToolbar> {
     final fgColor = active
         ? p.cursorActiveText
         : (menuOpen ? p.primaryAccent : p.fileImportantText);
-    final iconColor = active ? p.cursorActiveText : p.primaryAccent;
+    final iconColor = active
+        ? p.cursorActiveText
+        : (menuOpen ? p.primaryAccent : p.semiHighlightedText);
 
     Widget segment = Container(
       height: 27,
@@ -539,10 +541,10 @@ class _GroupedQuickToolbarState extends State<GroupedQuickToolbar> {
         decoration: BoxDecoration(
           color: active
               ? p.primaryAccent
-              : p.primaryAccent.withValues(alpha: 0.10),
+              : p.windowBg.withValues(alpha: p.isLight ? 0.75 : 0.65),
           borderRadius: BorderRadius.circular(7),
           border: Border.all(
-            color: p.primaryAccent.withValues(alpha: active ? 1.0 : 0.45),
+            color: active ? p.primaryAccent : p.dividerColor,
             width: 1,
           ),
         ),
@@ -552,15 +554,15 @@ class _GroupedQuickToolbarState extends State<GroupedQuickToolbar> {
             Icon(
               CupertinoIcons.square_grid_2x2_fill,
               size: 12,
-              color: active ? p.cursorActiveText : p.primaryAccent,
+              color: active ? p.cursorActiveText : p.semiHighlightedText,
             ),
             const SizedBox(width: 4),
             Text(
               'Pins',
               style: TextStyle(
-                color: active ? p.cursorActiveText : p.primaryAccent,
+                color: active ? p.cursorActiveText : p.fileImportantText,
                 fontSize: 11,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ],

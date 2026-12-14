@@ -65,16 +65,16 @@ class MacosCommanderShell extends StatelessWidget {
         children: [
           Icon(
             CupertinoIcons.square_split_2x1_fill,
-            size: 16,
-            color: p.primaryAccent,
+            size: 15,
+            color: p.semiHighlightedText,
           ),
           const SizedBox(width: 6),
           Text(
             'FerroPane',
             style: TextStyle(
-              color: p.primaryAccent,
+              color: p.fileImportantText,
               fontSize: 13,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(width: 7),
@@ -167,7 +167,7 @@ class MacosCommanderShell extends StatelessWidget {
                   child: Container(
                     width: 2,
                     height: 36,
-                    color: p.primaryAccent.withValues(alpha: 0.65),
+                    color: p.dividerColor,
                   ),
                 ),
               ),
@@ -189,9 +189,10 @@ class MacosCommanderShell extends StatelessWidget {
     Widget fKeyBtn(
       String keyNum,
       String label,
-      Color accent,
-      VoidCallback onTap,
-    ) {
+      VoidCallback onTap, {
+      bool isDanger = false,
+    }) {
+      final badgeColor = isDanger ? p.dangerColor : p.semiHighlightedText;
       return Expanded(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
@@ -201,10 +202,12 @@ class MacosCommanderShell extends StatelessWidget {
             child: Container(
               height: 26,
               decoration: BoxDecoration(
-                color: p.headerBg,
+                color: p.paneBgEven,
                 borderRadius: BorderRadius.circular(4.5),
                 border: Border.all(
-                  color: accent.withValues(alpha: p.isLight ? 0.35 : 0.42),
+                  color: isDanger
+                      ? p.dangerColor.withValues(alpha: 0.35)
+                      : p.dividerColor,
                   width: 1,
                 ),
               ),
@@ -217,16 +220,18 @@ class MacosCommanderShell extends StatelessWidget {
                       vertical: 1,
                     ),
                     decoration: BoxDecoration(
-                      color: accent.withValues(alpha: 0.2),
+                      color: isDanger
+                          ? p.dangerColor.withValues(alpha: 0.12)
+                          : p.headerBg,
                       borderRadius: BorderRadius.circular(3),
                     ),
                     child: Text(
                       keyNum,
                       style: TextStyle(
-                        color: accent,
-                        fontSize: 11,
+                        color: badgeColor,
+                        fontSize: 10.5,
                         fontFamily: 'Menlo',
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -237,7 +242,7 @@ class MacosCommanderShell extends StatelessWidget {
                       style: TextStyle(
                         color: p.fileImportantText,
                         fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w500,
                       ),
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -259,32 +264,21 @@ class MacosCommanderShell extends StatelessWidget {
       ),
       child: Row(
         children: [
-          fKeyBtn(
-            'F2',
-            'Rename',
-            p.secondaryAccent,
-            controller.startInlineRename,
-          ),
-          fKeyBtn('F3', 'View (mmap)', p.dirText, controller.openLister),
+          fKeyBtn('F2', 'Rename', controller.startInlineRename),
+          fKeyBtn('F3', 'View (mmap)', controller.openLister),
           fKeyBtn(
             'F4',
             'Edit ▾',
-            p.execText,
             () => controller.triggerSmartF4(forcePicker: false),
           ),
-          fKeyBtn(
-            'F5',
-            'Copy (APFS)',
-            p.primaryAccent,
-            controller.openCopyDialog,
-          ),
-          fKeyBtn('F6', 'Move', p.archiveText, controller.openMoveDialog),
-          fKeyBtn('F7', 'MkDir', p.codeText, controller.openMkdirDialog),
+          fKeyBtn('F5', 'Copy (APFS)', controller.openCopyDialog),
+          fKeyBtn('F6', 'Move', controller.openMoveDialog),
+          fKeyBtn('F7', 'MkDir', controller.openMkdirDialog),
           fKeyBtn(
             'F8',
             'Trash',
-            p.dangerColor,
             () => controller.openDeleteDialog(useTrash: true),
+            isDanger: true,
           ),
         ],
       ),

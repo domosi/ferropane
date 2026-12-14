@@ -17,6 +17,7 @@ class MaterialCommanderApp extends StatelessWidget {
           seedColor: p.primaryAccent,
           brightness: p.brightness,
           surface: p.windowBg,
+          surfaceTint: Colors.transparent,
         );
         return MaterialApp(
           title: 'FerroPane (Material 3 UI)',
@@ -27,6 +28,9 @@ class MaterialCommanderApp extends StatelessWidget {
             visualDensity: VisualDensity.compact,
             colorScheme: scheme,
             scaffoldBackgroundColor: p.windowBg,
+            cardTheme: const CardThemeData(
+              surfaceTintColor: Colors.transparent,
+            ),
           ),
           home: MaterialCommanderShell(controller: controller),
         );

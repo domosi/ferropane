@@ -39,10 +39,10 @@ class CommandPromptBar extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: p.primaryAccent,
+                      color: p.semiHighlightedText,
                       fontSize: 11.5,
                       fontFamily: 'Menlo',
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -111,7 +111,7 @@ class CommandPromptBar extends StatelessWidget {
               _miniBtn(
                 p: p,
                 label: '+File (⌃↵)',
-                accent: p.secondaryAccent,
+                accent: p.semiHighlightedText,
                 onTap: () => controller.insertFocusedIntoCommandPrompt(
                   fullPath: false,
                 ),

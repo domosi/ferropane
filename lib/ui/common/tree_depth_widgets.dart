@@ -42,7 +42,9 @@ class TreeDepthSelector extends StatelessWidget {
                 fontSize: 10,
                 color: treeTruncated
                     ? palette.archiveText
-                    : palette.primaryAccent,
+                    : (currentDepth > 0
+                          ? palette.primaryAccent
+                          : palette.mutedText),
               ),
             ),
           ),
@@ -54,9 +56,13 @@ class TreeDepthSelector extends StatelessWidget {
   }
 
   Widget _buildDepthChip(int depth, bool active) {
-    final accent = depth == 0
-        ? palette.primaryAccent
-        : palette.resolveDepthColor(depth);
+    final isZero = depth == 0;
+    final fillCol = !active
+        ? const Color(0x00000000)
+        : (isZero ? palette.headerBg : palette.resolveDepthColor(depth));
+    final fgCol = !active
+        ? palette.mutedText
+        : (isZero ? palette.fileImportantText : palette.cursorActiveText);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => onSelectDepth(depth),
@@ -64,16 +70,16 @@ class TreeDepthSelector extends StatelessWidget {
         margin: const EdgeInsets.only(left: 1.5),
         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
         decoration: BoxDecoration(
-          color: active ? accent : const Color(0x00000000),
+          color: fillCol,
           borderRadius: BorderRadius.circular(3.5),
         ),
         child: Text(
-          depth == 0 ? '0' : 'L$depth',
+          isZero ? '0' : 'L$depth',
           style: TextStyle(
-            color: active ? palette.cursorActiveText : palette.mutedText,
+            color: fgCol,
             fontSize: 9.5,
             fontFamily: 'Menlo',
-            fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+            fontWeight: active ? FontWeight.w700 : FontWeight.w500,
           ),
         ),
       ),
@@ -251,8 +257,9 @@ class SemanticEntryBadges extends StatelessWidget {
     if (entry.isParent) return const SizedBox.shrink();
 
     final catColor = palette.resolveCategoryColor(entry);
-    final bgAlpha = palette.isLight ? 0.12 : 0.16;
-    final borderAlpha = palette.isLight ? 0.35 : 0.42;
+    final badgeTextCol = (entry.isDir && !entry.isAppBundle)
+        ? palette.mutedText
+        : catColor;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -308,20 +315,20 @@ class SemanticEntryBadges extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 5.5, vertical: 1),
           decoration: BoxDecoration(
-            color: catColor.withValues(alpha: bgAlpha),
+            color: palette.paneBgOdd,
             borderRadius: BorderRadius.circular(4),
             border: Border.all(
-              color: catColor.withValues(alpha: borderAlpha),
+              color: palette.dividerColor,
               width: 1,
             ),
           ),
           child: Text(
             entry.typeBadge,
             style: TextStyle(
-              color: catColor,
+              color: badgeTextCol,
               fontSize: 9.5,
               fontFamily: 'Menlo',
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ),

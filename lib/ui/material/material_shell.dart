@@ -69,33 +69,33 @@ class MaterialCommanderShell extends StatelessWidget {
       titleSpacing: 10,
       title: Row(
         children: [
-          Icon(Icons.view_column_rounded, color: p.primaryAccent, size: 20),
+          Icon(Icons.view_column_rounded, color: p.semiHighlightedText, size: 19),
           const SizedBox(width: 7),
           Text(
             'FerroPane',
             style: TextStyle(
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
               fontSize: 15,
-              color: p.primaryAccent,
+              color: p.fileImportantText,
             ),
           ),
           const SizedBox(width: 6),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
             decoration: BoxDecoration(
-              color: p.secondaryAccent.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(10),
+              color: p.headerBg,
+              borderRadius: BorderRadius.circular(8),
               border: Border.all(
-                color: p.secondaryAccent.withValues(alpha: 0.5),
+                color: p.dividerColor,
                 width: 1,
               ),
             ),
             child: Text(
               'M3',
               style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
-                color: p.secondaryAccent,
+                fontSize: 9.5,
+                fontWeight: FontWeight.w700,
+                color: p.mutedText,
               ),
             ),
           ),
@@ -190,10 +190,10 @@ class MaterialCommanderShell extends StatelessWidget {
                   width: dividerWidth,
                   child: Center(
                     child: Container(
-                      width: 4,
-                      height: 48,
+                      width: 3,
+                      height: 44,
                       decoration: BoxDecoration(
-                        color: p.primaryAccent.withValues(alpha: 0.65),
+                        color: p.dividerColor,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -219,25 +219,28 @@ class MaterialCommanderShell extends StatelessWidget {
       IconData icon,
       String keyBadge,
       String label,
-      Color accent,
-      VoidCallback onTap,
-    ) {
+      VoidCallback onTap, {
+      bool isDanger = false,
+    }) {
+      final keyColor = isDanger ? p.dangerColor : p.semiHighlightedText;
       return Expanded(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 3.5, vertical: 5),
           child: OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
-              backgroundColor: p.headerBg,
+              backgroundColor: p.paneBgEven,
               foregroundColor: p.fileImportantText,
               side: BorderSide(
-                color: accent.withValues(alpha: p.isLight ? 0.35 : 0.45),
+                color: isDanger
+                    ? p.dangerColor.withValues(alpha: 0.35)
+                    : p.dividerColor,
                 width: 1,
               ),
               visualDensity: VisualDensity.compact,
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             ),
             onPressed: onTap,
-            icon: Icon(icon, size: 15, color: accent),
+            icon: Icon(icon, size: 14.5, color: keyColor),
             label: RichText(
               overflow: TextOverflow.ellipsis,
               text: TextSpan(
@@ -246,15 +249,15 @@ class MaterialCommanderShell extends StatelessWidget {
                   TextSpan(
                     text: '$keyBadge ',
                     style: TextStyle(
-                      color: accent,
-                      fontWeight: FontWeight.w800,
+                      color: keyColor,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   TextSpan(
                     text: label,
                     style: TextStyle(
                       color: p.fileImportantText,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
                 ],
@@ -278,50 +281,44 @@ class MaterialCommanderShell extends StatelessWidget {
             Icons.edit_rounded,
             'F2',
             'Rename',
-            p.secondaryAccent,
             controller.startInlineRename,
           ),
           m3KeyButton(
             Icons.visibility_outlined,
             'F3',
             'View (mmap)',
-            p.dirText,
             controller.openLister,
           ),
           m3KeyButton(
             Icons.open_in_new_rounded,
             'F4',
             'Edit ▾',
-            p.execText,
             () => controller.triggerSmartF4(forcePicker: false),
           ),
           m3KeyButton(
             Icons.copy_all_rounded,
             'F5',
             'Copy (APFS)',
-            p.primaryAccent,
             controller.openCopyDialog,
           ),
           m3KeyButton(
             Icons.drive_file_move_outline,
             'F6',
             'Move',
-            p.archiveText,
             controller.openMoveDialog,
           ),
           m3KeyButton(
             Icons.create_new_folder_outlined,
             'F7',
             'MkDir',
-            p.codeText,
             controller.openMkdirDialog,
           ),
           m3KeyButton(
             Icons.delete_outline_rounded,
             'F8',
             'Trash',
-            p.dangerColor,
             () => controller.openDeleteDialog(useTrash: true),
+            isDanger: true,
           ),
         ],
       ),

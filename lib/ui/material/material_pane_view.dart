@@ -36,8 +36,10 @@ class MaterialPaneView extends StatelessWidget {
     final paneDropHover = controller.dropHoverForPane(side);
     final borderColor = paneDropHover != null
         ? resolveDropHoverColor(p, paneDropHover)
-        : (isActive ? p.activeBorder : p.inactiveBorder);
-    final borderWidth = paneDropHover != null ? 2.4 : (isActive ? 2.0 : 1.0);
+        : (isActive
+              ? p.activeBorder.withValues(alpha: p.isLight ? 0.85 : 0.45)
+              : p.inactiveBorder);
+    final borderWidth = paneDropHover != null ? 2.4 : (isActive ? 1.2 : 1.0);
     final sideTitle = side == PaneSide.left ? 'Left Pane' : 'Right Pane';
 
     return FerroDropZone(
@@ -53,7 +55,8 @@ class MaterialPaneView extends StatelessWidget {
         onTapDown: (_) => controller.setActiveSide(side),
         child: Card(
           margin: const EdgeInsets.all(5),
-          elevation: isActive || paneDropHover != null ? 6 : 1,
+          elevation: paneDropHover != null ? 4 : (isActive ? 1 : 0),
+          surfaceTintColor: Colors.transparent,
           color: p.paneBgEven,
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
@@ -128,7 +131,7 @@ class MaterialPaneView extends StatelessWidget {
                 );
                 final tabAccent = selected && isActive
                     ? p.primaryAccent
-                    : p.secondaryAccent;
+                    : p.mutedText.withValues(alpha: 0.4);
 
                 return FerroDropZone(
                   controller: controller,
@@ -201,10 +204,12 @@ class MaterialPaneView extends StatelessWidget {
                                         vertical: 1.5,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: selected && isActive
-                                            ? p.primaryAccent
-                                            : p.paneBgOdd,
+                                        color: p.paneBgOdd,
                                         borderRadius: BorderRadius.circular(4),
+                                        border: Border.all(
+                                          color: p.dividerColor,
+                                          width: 0.8,
+                                        ),
                                       ),
                                       child: Text(
                                         '${idx + 1}',
@@ -212,8 +217,8 @@ class MaterialPaneView extends StatelessWidget {
                                           fontFamily: 'Menlo',
                                           fontSize: 10,
                                           fontWeight: FontWeight.w600,
-                                          color: selected && isActive
-                                              ? p.cursorActiveText
+                                          color: selected
+                                              ? p.semiHighlightedText
                                               : p.mutedText,
                                         ),
                                       ),
@@ -259,8 +264,7 @@ class MaterialPaneView extends StatelessWidget {
                                                       vertical: 0.5,
                                                     ),
                                                 decoration: BoxDecoration(
-                                                  color: p.primaryAccent
-                                                      .withValues(alpha: 0.14),
+                                                  color: p.paneBgOdd,
                                                   borderRadius:
                                                       BorderRadius.circular(4),
                                                 ),
@@ -270,9 +274,7 @@ class MaterialPaneView extends StatelessWidget {
                                                     fontFamily: 'Menlo',
                                                     fontSize: 9.5,
                                                     fontWeight: FontWeight.w600,
-                                                    color: selected
-                                                        ? p.primaryAccent
-                                                        : p.mutedText,
+                                                    color: p.mutedText,
                                                   ),
                                                 ),
                                               ),
@@ -321,9 +323,9 @@ class MaterialPaneView extends StatelessWidget {
             tooltip: 'New Tab (Cmd+T)',
             visualDensity: VisualDensity.compact,
             icon: Icon(
-              Icons.add_circle_rounded,
+              Icons.add_circle_outline_rounded,
               size: 17,
-              color: p.primaryAccent,
+              color: p.semiHighlightedText,
             ),
             onPressed: () => controller.addNewTab(side: side),
           ),
@@ -376,10 +378,12 @@ class MaterialPaneView extends StatelessWidget {
             margin: const EdgeInsets.only(right: 6),
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
             decoration: BoxDecoration(
-              color: isActive ? p.primaryAccent : p.paneBgOdd,
+              color: isActive ? p.paneBgEven : p.paneBgOdd,
               borderRadius: BorderRadius.circular(5),
               border: Border.all(
-                color: isActive ? p.primaryAccent : p.dividerColor,
+                color: isActive
+                    ? p.primaryAccent.withValues(alpha: 0.55)
+                    : p.dividerColor,
                 width: 1,
               ),
             ),
@@ -389,7 +393,7 @@ class MaterialPaneView extends StatelessWidget {
                 fontFamily: 'Menlo',
                 fontSize: 10,
                 fontWeight: FontWeight.w700,
-                color: isActive ? p.cursorActiveText : p.mutedText,
+                color: isActive ? p.fileImportantText : p.mutedText,
               ),
             ),
           ),
@@ -401,7 +405,7 @@ class MaterialPaneView extends StatelessWidget {
             icon: Icon(
               Icons.drive_folder_upload_rounded,
               size: 16,
-              color: p.primaryAccent,
+              color: p.semiHighlightedText,
             ),
             onPressed: () {
               controller.setActiveSide(side);
@@ -510,8 +514,8 @@ class MaterialPaneView extends StatelessWidget {
                             style: TextStyle(
                               fontFamily: 'Menlo',
                               fontSize: 11.5,
-                              fontWeight: FontWeight.w800,
-                              color: hCol ?? p.primaryAccent,
+                              fontWeight: FontWeight.w700,
+                              color: hCol ?? p.semiHighlightedText,
                             ),
                           ),
                         ),
@@ -562,12 +566,17 @@ class MaterialPaneView extends StatelessWidget {
                                   color: hCol != null
                                       ? hCol.withValues(alpha: 0.22)
                                       : (i == segments.length - 1 && isActive
-                                            ? p.primaryAccent
+                                            ? p.paneBgEven
                                             : p.paneBgOdd),
                                   borderRadius: BorderRadius.circular(6),
                                   border: hCol != null
                                       ? Border.all(color: hCol, width: 1.2)
-                                      : null,
+                                      : (i == segments.length - 1 && isActive
+                                            ? Border.all(
+                                                color: p.dividerColor,
+                                                width: 1,
+                                              )
+                                            : null),
                                 ),
                                 child: Text(
                                   segments[i],
@@ -579,8 +588,8 @@ class MaterialPaneView extends StatelessWidget {
                                         : FontWeight.w400,
                                     color: hCol != null
                                         ? p.fileImportantText
-                                        : (i == segments.length - 1 && isActive
-                                              ? p.cursorActiveText
+                                        : (i == segments.length - 1
+                                              ? p.fileImportantText
                                               : p.semiHighlightedText),
                                   ),
                                 ),
@@ -730,13 +739,13 @@ class MaterialPaneView extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: sorted ? FontWeight.w700 : FontWeight.w500,
-                    color: sorted ? p.primaryAccent : p.semiHighlightedText,
+                    color: sorted ? p.fileImportantText : p.mutedText,
                   ),
                 ),
               ),
               if (icon != null) ...[
                 const SizedBox(width: 3),
-                Icon(icon, size: 12, color: p.primaryAccent),
+                Icon(icon, size: 12, color: p.fileImportantText),
               ],
             ],
           ),
@@ -966,7 +975,7 @@ class MaterialPaneView extends StatelessWidget {
                           color: (isRenaming || entry.selected)
                               ? p.selectedText
                               : p.primaryAccent,
-                          width: 4.0,
+                          width: 3.0,
                         ),
                       )
                     : null,
@@ -1051,7 +1060,7 @@ class MaterialPaneView extends StatelessWidget {
                                       color: p.paneBgEven,
                                       borderRadius: BorderRadius.circular(4),
                                       border: Border.all(
-                                        color: p.secondaryAccent,
+                                        color: p.dividerColor,
                                         width: 1,
                                       ),
                                     ),
@@ -1061,7 +1070,7 @@ class MaterialPaneView extends StatelessWidget {
                                         fontFamily: 'Menlo',
                                         fontSize: 9.5,
                                         fontWeight: FontWeight.w600,
-                                        color: p.secondaryAccent,
+                                        color: p.semiHighlightedText,
                                       ),
                                     ),
                                   ),
