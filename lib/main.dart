@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'core/models.dart';
 import 'core/session_store.dart';
 import 'state/commander_controller.dart';
+import 'ui/common/native_menu_bar.dart';
 import 'ui/macos/macos_app.dart';
 import 'ui/material/material_app.dart';
 
@@ -39,16 +40,29 @@ class _TcRootBootstrapperState extends State<TcRootBootstrapper> {
   }
 
   @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    if (_activeMode == UiFrameworkMode.material3) {
-      return MaterialCommanderApp(
-        key: const ValueKey('root_material3_app'),
+    final Widget app = _activeMode == UiFrameworkMode.material3
+        ? MaterialCommanderApp(
+            key: const ValueKey('root_material3_app'),
+            controller: _controller,
+          )
+        : MacosCommanderApp(
+            key: const ValueKey('root_macos_app'),
+            controller: _controller,
+          );
+    return ListenableBuilder(
+      listenable: _controller,
+      builder: (context, child) => FerroPaneNativeMenuBar(
         controller: _controller,
-      );
-    }
-    return MacosCommanderApp(
-      key: const ValueKey('root_macos_app'),
-      controller: _controller,
+        child: child!,
+      ),
+      child: app,
     );
   }
 }

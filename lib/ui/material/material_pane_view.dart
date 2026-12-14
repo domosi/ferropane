@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import '../../core/models.dart';
 import '../../core/theme_palette.dart';
 import '../../state/commander_controller.dart';
+import '../common/drag_drop_widgets.dart';
 import '../common/file_search_modal.dart';
+import '../common/quick_view_pane.dart';
+import '../common/tree_depth_widgets.dart';
 
 class MaterialPaneView extends StatelessWidget {
   final CommanderController controller;
@@ -19,39 +22,68 @@ class MaterialPaneView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (controller.isPaneShowingQuickView(side)) {
+      return Padding(
+        padding: const EdgeInsets.all(5),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: QuickViewPane(controller: controller),
+        ),
+      );
+    }
     final p = controller.palette;
     final summary = tab.summary;
+    final paneDropHover = controller.dropHoverForPane(side);
+    final borderColor = paneDropHover != null
+        ? resolveDropHoverColor(p, paneDropHover)
+        : (isActive ? p.activeBorder : p.inactiveBorder);
+    final borderWidth = paneDropHover != null ? 2.4 : (isActive ? 2.0 : 1.0);
+    final sideTitle = side == PaneSide.left ? 'Left Pane' : 'Right Pane';
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: (_) => controller.setActiveSide(side),
-      child: Card(
-        margin: const EdgeInsets.all(5),
-        elevation: isActive ? 6 : 1,
-        color: p.paneBgEven,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(
-            color: isActive ? p.activeBorder : p.inactiveBorder,
-            width: isActive ? 2.0 : 1.0,
+    return FerroDropZone(
+      controller: controller,
+      zoneId: 'pane:${side.name}',
+      side: side,
+      kind: DropTargetKind.pane,
+      targetDirPath: summary.currentPath,
+      label: '$sideTitle (${tab.title})',
+      isReadOnlyArchive: tab.isInsideArchive,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => controller.setActiveSide(side),
+        child: Card(
+          margin: const EdgeInsets.all(5),
+          elevation: isActive || paneDropHover != null ? 6 : 1,
+          color: p.paneBgEven,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(color: borderColor, width: borderWidth),
           ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _buildMaterialTabBar(context, p),
-            _buildMaterialPathHeader(context, p, summary),
-            _buildMaterialColumnHeaders(context, p, summary),
-            Expanded(child: _buildMaterialFileList(context, p, summary)),
-            if (isActive && controller.typeAheadQuery.isNotEmpty)
-              TypeAheadJumpBar(controller: controller),
-            if (isActive &&
-                (controller.filterBarVisible ||
-                    summary.filterQuery.isNotEmpty))
-              _buildMaterialFilterBar(context, p, summary),
-            _buildMaterialFooter(context, p, summary),
-          ],
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildMaterialTabBar(context, p),
+              _buildMaterialPathHeader(context, p, summary),
+              _buildMaterialColumnHeaders(context, p, summary),
+              if (tab.isLoadingRemote) _buildMaterialRemoteLoadingStrip(p),
+              Expanded(
+                child: _buildMaterialFileList(
+                  context,
+                  p,
+                  summary,
+                  paneDropHover,
+                ),
+              ),
+              if (isActive && controller.typeAheadQuery.isNotEmpty)
+                TypeAheadJumpBar(controller: controller),
+              if (isActive &&
+                  (controller.filterBarVisible ||
+                      summary.filterQuery.isNotEmpty))
+                _buildMaterialFilterBar(context, p, summary),
+              _buildMaterialFooter(context, p, summary),
+            ],
+          ),
         ),
       ),
     );
@@ -59,6 +91,7 @@ class MaterialPaneView extends StatelessWidget {
 
   IconData _iconForTabPath(String path, bool isArchive) {
     if (isArchive) return Icons.folder_zip_rounded;
+    if (isRemoteVfsUri(path)) return Icons.cloud_rounded;
     final lower = path.toLowerCase();
     if (lower.endsWith('/downloads')) return Icons.download_rounded;
     if (lower.endsWith('/desktop')) return Icons.desktop_mac_rounded;
@@ -71,7 +104,6 @@ class MaterialPaneView extends StatelessWidget {
     return Icons.folder_rounded;
   }
 
-  /// Design B: 2-Line Context Tabs (Folder Name + Item Count on top, Parent Path below)
   Widget _buildMaterialTabBar(BuildContext context, TcThemePalette p) {
     final tabs = controller.tabsFor(side);
     final activeIdx = controller.activeTabIndexFor(side);
@@ -94,46 +126,67 @@ class MaterialPaneView extends StatelessWidget {
                   t.displayPath,
                   t.isInsideArchive,
                 );
+                final tabAccent = selected && isActive
+                    ? p.primaryAccent
+                    : p.secondaryAccent;
 
-                return Opacity(
-                  opacity: selected ? 1.0 : 0.68,
-                  child: InkWell(
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(10),
-                    ),
-                    onTap: () => controller.selectTab(side, idx),
-                    child: Container(
-                      constraints: const BoxConstraints(
-                        minWidth: 140,
-                        maxWidth: 240,
-                      ),
-                      margin: const EdgeInsets.only(right: 4),
-                      decoration: BoxDecoration(
-                        color: selected ? activeSurface : p.footerBg,
+                return FerroDropZone(
+                  controller: controller,
+                  zoneId: 'tab:${side.name}:$idx',
+                  side: side,
+                  kind: DropTargetKind.tab,
+                  targetDirPath: t.summary.currentPath,
+                  label: 'Tab ${idx + 1} (${t.title})',
+                  isReadOnlyArchive: t.isInsideArchive,
+                  tabIndex: idx,
+                  builder: (context, tabHover, _) {
+                    final hoverColor = tabHover != null
+                        ? resolveDropHoverColor(p, tabHover)
+                        : null;
+                    final bSide = BorderSide(
+                      color: hoverColor ?? p.dividerColor,
+                      width: hoverColor != null ? 1.6 : 1.0,
+                    );
+                    return Opacity(
+                      opacity: (selected || hoverColor != null) ? 1.0 : 0.72,
+                      child: InkWell(
                         borderRadius: const BorderRadius.vertical(
                           top: Radius.circular(10),
                         ),
-                        border: Border(
-                          top: BorderSide(color: p.dividerColor, width: 1),
-                          left: BorderSide(color: p.dividerColor, width: 1),
-                          right: BorderSide(color: p.dividerColor, width: 1),
-                        ),
-                      ),
-                      child: ClipRRect(
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(9),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Container(
-                              height: 2.5,
-                              color: selected
-                                  ? (isActive
-                                        ? p.primaryAccent
-                                        : p.semiHighlightedText)
-                                  : Colors.transparent,
+                        onTap: () => controller.selectTab(side, idx),
+                        child: Container(
+                          constraints: const BoxConstraints(
+                            minWidth: 140,
+                            maxWidth: 240,
+                          ),
+                          margin: const EdgeInsets.only(right: 4),
+                          decoration: BoxDecoration(
+                            color: hoverColor != null
+                                ? hoverColor.withValues(alpha: 0.18)
+                                : (selected ? activeSurface : p.footerBg),
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(10),
                             ),
+                            border: Border(
+                              top: bSide,
+                              left: bSide,
+                              right: bSide,
+                            ),
+                          ),
+                          child: ClipRRect(
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(9),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Container(
+                                  height: 2.5,
+                                  color: hoverColor ??
+                                      (selected
+                                          ? tabAccent
+                                          : Colors.transparent),
+                                ),
                             Expanded(
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
@@ -158,7 +211,7 @@ class MaterialPaneView extends StatelessWidget {
                                         style: TextStyle(
                                           fontFamily: 'Menlo',
                                           fontSize: 10,
-                                          fontWeight: FontWeight.w500,
+                                          fontWeight: FontWeight.w600,
                                           color: selected && isActive
                                               ? p.cursorActiveText
                                               : p.mutedText,
@@ -206,7 +259,8 @@ class MaterialPaneView extends StatelessWidget {
                                                       vertical: 0.5,
                                                     ),
                                                 decoration: BoxDecoration(
-                                                  color: p.paneBgOdd,
+                                                  color: p.primaryAccent
+                                                      .withValues(alpha: 0.14),
                                                   borderRadius:
                                                       BorderRadius.circular(4),
                                                 ),
@@ -215,7 +269,7 @@ class MaterialPaneView extends StatelessWidget {
                                                   style: TextStyle(
                                                     fontFamily: 'Menlo',
                                                     fontSize: 9.5,
-                                                    fontWeight: FontWeight.w500,
+                                                    fontWeight: FontWeight.w600,
                                                     color: selected
                                                         ? p.primaryAccent
                                                         : p.mutedText,
@@ -229,7 +283,6 @@ class MaterialPaneView extends StatelessWidget {
                                             style: TextStyle(
                                               fontFamily: 'Menlo',
                                               fontSize: 9.5,
-                                              fontWeight: FontWeight.w400,
                                               color: p.mutedText,
                                             ),
                                             overflow: TextOverflow.ellipsis,
@@ -259,6 +312,8 @@ class MaterialPaneView extends StatelessWidget {
                     ),
                   ),
                 );
+                  },
+                );
               },
             ),
           ),
@@ -282,14 +337,34 @@ class MaterialPaneView extends StatelessWidget {
     TcThemePalette p,
     PaneSummaryModel summary,
   ) {
-    final segments = tab.displayPath
-        .split('/')
-        .where((s) => s.isNotEmpty)
-        .toList();
+    final isRemote = tab.isRemoteVfs;
+    String rootTargetPath = '/';
+    String rootLabel = '/';
+    List<String> segments;
+    if (isRemote) {
+      final raw = tab.displayPath;
+      final schemeIdx = raw.indexOf('://');
+      final rest = raw.substring(schemeIdx + 3);
+      final slashIdx = rest.indexOf('/');
+      final profileId = slashIdx < 0 ? rest : rest.substring(0, slashIdx);
+      final scheme = raw.substring(0, schemeIdx);
+      rootTargetPath = '$scheme://$profileId/';
+      rootLabel = '☁ ${remoteProtocolBadge(scheme)}:$profileId';
+      final remPath = slashIdx < 0 ? '' : rest.substring(slashIdx + 1);
+      segments = remPath.split('/').where((s) => s.isNotEmpty).toList();
+    } else {
+      segments = tab.displayPath
+          .split('/')
+          .where((s) => s.isNotEmpty)
+          .toList();
+    }
     final sideLabel = side == PaneSide.left ? 'LEFT' : 'RIGHT';
 
-    return Container(
-      height: 34,
+    return LayoutBuilder(
+      builder: (context, barConstraints) {
+        final showVolume = !isRemote && barConstraints.maxWidth >= 560;
+        return Container(
+          height: 34,
       padding: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(
         color: isActive ? p.headerBg : p.footerBg,
@@ -313,7 +388,7 @@ class MaterialPaneView extends StatelessWidget {
               style: TextStyle(
                 fontFamily: 'Menlo',
                 fontSize: 10,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
                 color: isActive ? p.cursorActiveText : p.mutedText,
               ),
             ),
@@ -322,7 +397,7 @@ class MaterialPaneView extends StatelessWidget {
             tooltip: 'Parent Directory (Backspace)',
             visualDensity: VisualDensity.compact,
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+            constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
             icon: Icon(
               Icons.drive_folder_upload_rounded,
               size: 16,
@@ -343,8 +418,7 @@ class MaterialPaneView extends StatelessWidget {
                   final host = tab.archiveFilePath!;
                   final parentDir = host.substring(0, host.lastIndexOf('/'));
                   final name = host.split('/').last;
-                  tab.archiveFilePath = null;
-                  tab.archiveMountDir = null;
+                  tab.cleanupArchiveStaging();
                   controller.navigateToPath(
                     parentDir.isEmpty ? '/' : parentDir,
                     side: side,
@@ -371,33 +445,78 @@ class MaterialPaneView extends StatelessWidget {
                 ),
               ),
             ),
+          if (isRemote)
+            InkWell(
+              borderRadius: BorderRadius.circular(6),
+              onTap: () => controller.disconnectRemotePane(side: side),
+              child: Container(
+                margin: const EdgeInsets.only(right: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: p.primaryAccent.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: p.primaryAccent, width: 1),
+                ),
+                child: Text(
+                  '⏏ Disconnect',
+                  style: TextStyle(
+                    fontFamily: 'Menlo',
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    color: p.primaryAccent,
+                  ),
+                ),
+              ),
+            ),
           Expanded(
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  InkWell(
-                    borderRadius: BorderRadius.circular(6),
-                    onTap: () => controller.navigateToPath('/', side: side),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: p.paneBgOdd,
+                  FerroDropZone(
+                    controller: controller,
+                    zoneId: 'crumb:${side.name}:$rootTargetPath',
+                    side: side,
+                    kind: DropTargetKind.breadcrumb,
+                    targetDirPath: rootTargetPath,
+                    label: rootLabel,
+                    enabled: !tab.isInsideArchive,
+                    builder: (context, crumbHover, _) {
+                      final hCol = crumbHover != null
+                          ? resolveDropHoverColor(p, crumbHover)
+                          : null;
+                      return InkWell(
                         borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        '/',
-                        style: TextStyle(
-                          fontFamily: 'Menlo',
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w800,
-                          color: p.primaryAccent,
+                        onTap: () => controller.navigateToPath(
+                          rootTargetPath,
+                          side: side,
                         ),
-                      ),
-                    ),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: hCol != null
+                                ? hCol.withValues(alpha: 0.22)
+                                : p.paneBgOdd,
+                            borderRadius: BorderRadius.circular(6),
+                            border: hCol != null
+                                ? Border.all(color: hCol, width: 1.2)
+                                : null,
+                          ),
+                          child: Text(
+                            rootLabel,
+                            style: TextStyle(
+                              fontFamily: 'Menlo',
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: hCol ?? p.primaryAccent,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
                   ),
                   for (int i = 0; i < segments.length; i++) ...[
                     Padding(
@@ -408,80 +527,128 @@ class MaterialPaneView extends StatelessWidget {
                         color: p.mutedText,
                       ),
                     ),
-                    InkWell(
-                      borderRadius: BorderRadius.circular(6),
-                      onTap: () {
-                        final targetPath =
-                            '/${segments.take(i + 1).join('/')}';
-                        controller.navigateToPath(targetPath, side: side);
+                    Builder(
+                      builder: (context) {
+                        final joined = segments.take(i + 1).join('/');
+                        final targetPath = isRemote
+                            ? '$rootTargetPath$joined'
+                            : '/$joined';
+                        return FerroDropZone(
+                          controller: controller,
+                          zoneId: 'crumb:${side.name}:$targetPath',
+                          side: side,
+                          kind: DropTargetKind.breadcrumb,
+                          targetDirPath: targetPath,
+                          label: segments[i],
+                          enabled: !tab.isInsideArchive,
+                          builder: (context, crumbHover, _) {
+                            final hCol = crumbHover != null
+                                ? resolveDropHoverColor(p, crumbHover)
+                                : null;
+                            return InkWell(
+                              borderRadius: BorderRadius.circular(6),
+                              onTap: () {
+                                controller.navigateToPath(
+                                  targetPath,
+                                  side: side,
+                                );
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: hCol != null
+                                      ? hCol.withValues(alpha: 0.22)
+                                      : (i == segments.length - 1 && isActive
+                                            ? p.primaryAccent
+                                            : p.paneBgOdd),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: hCol != null
+                                      ? Border.all(color: hCol, width: 1.2)
+                                      : null,
+                                ),
+                                child: Text(
+                                  segments[i],
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: (i == segments.length - 1 ||
+                                            hCol != null)
+                                        ? FontWeight.w600
+                                        : FontWeight.w400,
+                                    color: hCol != null
+                                        ? p.fileImportantText
+                                        : (i == segments.length - 1 && isActive
+                                              ? p.cursorActiveText
+                                              : p.semiHighlightedText),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        );
                       },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: i == segments.length - 1 && isActive
-                              ? p.primaryAccent
-                              : p.paneBgOdd,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          segments[i],
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: i == segments.length - 1
-                                ? FontWeight.w500
-                                : FontWeight.w400,
-                            color: i == segments.length - 1 && isActive
-                                ? p.cursorActiveText
-                                : p.semiHighlightedText,
-                          ),
-                        ),
-                      ),
                     ),
                   ],
                 ],
               ),
             ),
           ),
-          const SizedBox(width: 4),
-          InkWell(
-            borderRadius: BorderRadius.circular(6),
-            onTap: () => controller.startInlineRename(side: side),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-              decoration: BoxDecoration(
-                color: p.paneBgOdd,
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: p.dividerColor, width: 1),
-              ),
-              child: Text(
-                'F2 Rename',
-                style: TextStyle(
-                  fontFamily: 'Menlo',
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w500,
-                  color: p.fileImportantText,
+          if (!isRemote) ...[
+            const SizedBox(width: 5),
+            TreeDepthSelector(
+              currentDepth: summary.maxDepth,
+              treeTruncated: summary.treeTruncated,
+              palette: p,
+              onSelectDepth: (d) => controller.setTreeDepth(d, side: side),
+            ),
+            const SizedBox(width: 4),
+            InkWell(
+              borderRadius: BorderRadius.circular(6),
+              onTap: () => controller.toggleBranchView(side: side),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 6,
+                  vertical: 2.5,
+                ),
+                decoration: BoxDecoration(
+                  color: summary.branchView
+                      ? p.execText.withValues(alpha: 0.22)
+                      : p.paneBgOdd,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(
+                    color: summary.branchView ? p.execText : p.dividerColor,
+                    width: 1,
+                  ),
+                ),
+                child: Text(
+                  'Branch',
+                  style: TextStyle(
+                    fontFamily: 'Menlo',
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: summary.branchView ? p.execText : p.mutedText,
+                  ),
                 ),
               ),
             ),
-          ),
-          const SizedBox(width: 4),
+          ],
+          const SizedBox(width: 5),
           InkWell(
             borderRadius: BorderRadius.circular(6),
             onTap: () => controller.openFavoritesHotlist(side: side),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
               decoration: BoxDecoration(
                 color: controller.isPathPinned(summary.currentPath)
                     ? p.selectedRowBg
-                    : p.paneBgOdd,
+                    : p.archiveText.withValues(alpha: 0.14),
                 borderRadius: BorderRadius.circular(6),
                 border: Border.all(
                   color: controller.isPathPinned(summary.currentPath)
                       ? p.selectedText
-                      : p.primaryAccent.withValues(alpha: 0.5),
+                      : p.archiveText.withValues(alpha: 0.5),
                   width: 1,
                 ),
               ),
@@ -492,55 +659,39 @@ class MaterialPaneView extends StatelessWidget {
                     controller.isPathPinned(summary.currentPath)
                         ? Icons.star_rounded
                         : Icons.star_border_rounded,
-                    size: 14,
+                    size: 13,
                     color: controller.isPathPinned(summary.currentPath)
                         ? p.selectedText
-                        : p.primaryAccent,
+                        : p.archiveText,
                   ),
                   const SizedBox(width: 3),
                   Text(
-                    'Favs ▾',
+                    'Favs',
                     style: TextStyle(
                       fontFamily: 'Menlo',
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w500,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
                       color: controller.isPathPinned(summary.currentPath)
                           ? p.selectedText
-                          : p.primaryAccent,
+                          : p.archiveText,
                     ),
                   ),
                 ],
               ),
             ),
           ),
-          const SizedBox(width: 4),
-          IconButton(
-            tooltip: 'Go to Path (Cmd+G)',
-            visualDensity: VisualDensity.compact,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-            icon: Icon(
-              Icons.edit_location_alt_outlined,
-              size: 15,
-              color: p.primaryAccent,
+          if (showVolume) ...[
+            const SizedBox(width: 6),
+            VolumeSpaceIndicator(
+              freeBytes: summary.volumeFreeBytes,
+              totalBytes: summary.volumeTotalBytes,
+              palette: p,
             ),
-            onPressed: () {
-              controller.setActiveSide(side);
-              controller.openGotoPathDialog();
-            },
-          ),
-          const SizedBox(width: 6),
-          Text(
-            '${formatBytes(summary.volumeFreeBytes)} free',
-            style: TextStyle(
-              fontFamily: 'Menlo',
-              fontSize: 11,
-              fontWeight: FontWeight.w400,
-              color: p.semiHighlightedText,
-            ),
-          ),
+          ],
         ],
       ),
+        );
+      },
     );
   }
 
@@ -571,12 +722,16 @@ class MaterialPaneView extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: sorted ? FontWeight.w600 : FontWeight.w400,
-                  color: sorted ? p.primaryAccent : p.semiHighlightedText,
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: sorted ? FontWeight.w700 : FontWeight.w500,
+                    color: sorted ? p.primaryAccent : p.semiHighlightedText,
+                  ),
                 ),
               ),
               if (icon != null) ...[
@@ -592,6 +747,14 @@ class MaterialPaneView extends StatelessWidget {
       return Expanded(flex: flex, child: cell);
     }
 
+    final nameTitle = summary.isVirtualFeed
+        ? 'Search Listbox (${summary.virtualTitle})'
+        : summary.branchView
+        ? 'Flat Branch View (All Subdir Files)'
+        : summary.maxDepth > 0
+        ? 'Name / Tree (L${summary.maxDepth})'
+        : 'Name';
+
     return Container(
       height: 26,
       decoration: BoxDecoration(
@@ -600,7 +763,13 @@ class MaterialPaneView extends StatelessWidget {
       ),
       child: Row(
         children: [
-          colHeader('Name', SortField.name, flex: 5),
+          colHeader(nameTitle, SortField.name, flex: 5),
+          colHeader(
+            'Ext',
+            SortField.extension,
+            width: 58,
+            alignment: Alignment.center,
+          ),
           colHeader(
             'Size',
             SortField.size,
@@ -618,10 +787,62 @@ class MaterialPaneView extends StatelessWidget {
     );
   }
 
+  Widget _buildMaterialRemoteLoadingStrip(TcThemePalette p) {
+    final uri = tab.loadingRemoteUri ?? '';
+    return Container(
+      height: 28,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: p.primaryAccent.withValues(alpha: 0.14),
+        border: Border(bottom: BorderSide(color: p.primaryAccent, width: 1)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.cloud_download_rounded, size: 15, color: p.primaryAccent),
+          const SizedBox(width: 7),
+          Expanded(
+            child: Text(
+              'Loading remote directory $uri...',
+              style: TextStyle(
+                fontFamily: 'Menlo',
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: p.fileImportantText,
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const SizedBox(width: 8),
+          InkWell(
+            onTap: () => controller.cancelRemoteLoad(side: side),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: p.dangerColor.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(color: p.dangerColor, width: 1),
+              ),
+              child: Text(
+                '✕ Cancel',
+                style: TextStyle(
+                  fontFamily: 'Menlo',
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: p.dangerColor,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildMaterialFileList(
     BuildContext context,
     TcThemePalette p,
     PaneSummaryModel summary,
+    ActiveDropHoverState? paneDropHover,
   ) {
     if (summary.errorMessage != null) {
       return Center(
@@ -632,7 +853,7 @@ class MaterialPaneView extends StatelessWidget {
       );
     }
 
-    return ListView.builder(
+    final listView = ListView.builder(
       controller: tab.scrollController,
       itemExtent: CommanderController.rowExtent,
       itemCount: summary.totalRows,
@@ -642,14 +863,49 @@ class MaterialPaneView extends StatelessWidget {
         final isCursor = index == tab.cursorIndex;
         final isRenaming = controller.isRowRenaming(side, index);
         final activeCur = isCursor && isActive && !isRenaming;
+        final isCut = controller.isPathCut(entry.fullPath);
+
+        final isFolderTarget =
+            (entry.isDir && !entry.isAppBundle) || entry.isParent;
+        String? rowDropDir;
+        bool rowIsArchive = tab.isInsideArchive;
+        if (isFolderTarget) {
+          if (entry.isParent &&
+              tab.isInsideArchive &&
+              summary.currentPath == tab.archiveMountDir &&
+              tab.archiveFilePath != null) {
+            final host = tab.archiveFilePath!;
+            final slash = host.lastIndexOf('/');
+            rowDropDir = slash <= 0 ? '/' : host.substring(0, slash);
+            rowIsArchive = false;
+          } else {
+            rowDropDir = entry.fullPath;
+          }
+        }
+        final rowZoneId = isFolderTarget
+            ? 'row:${side.name}:${entry.isParent ? "parent" : entry.fullPath}'
+            : null;
+        final rowDropHover =
+            (rowZoneId != null && controller.isZoneDropHovered(rowZoneId))
+            ? controller.activeDropHover
+            : null;
+        final dropAccent = rowDropHover != null
+            ? resolveDropHoverColor(p, rowDropHover)
+            : null;
 
         Color rowBg;
-        if (isRenaming) {
+        if (dropAccent != null) {
+          rowBg = dropAccent.withValues(alpha: 0.22);
+        } else if (isRenaming) {
           rowBg = p.selectedRowBg;
+        } else if (activeCur && entry.selected) {
+          rowBg = Color.lerp(p.rowCursorBg, p.selectedRowBg, 0.45)!;
         } else if (activeCur) {
           rowBg = p.rowCursorBg;
         } else if (isCursor && !isActive) {
-          rowBg = p.cursorInactiveBg.withValues(alpha: 0.45);
+          rowBg = entry.selected
+              ? p.selectedRowBg
+              : p.cursorInactiveBg.withValues(alpha: 0.45);
         } else if (entry.selected) {
           rowBg = p.selectedRowBg;
         } else {
@@ -662,16 +918,16 @@ class MaterialPaneView extends StatelessWidget {
         );
         final extColor = p.resolveExtColor(entry, isActiveCursor: activeCur);
         final sizeColor = p.resolveSizeColor(entry, isActiveCursor: activeCur);
-        final metaColor = entry.selected
-            ? p.selectedText.withValues(alpha: 0.85)
-            : p.mutedText;
+        final dateColor = p.resolveDateColor(entry);
 
         final icon = entry.isParent
             ? Icons.subdirectory_arrow_left_rounded
             : entry.isAppBundle
             ? Icons.apps_rounded
             : entry.isDir
-            ? Icons.folder_rounded
+            ? (entry.isExpanded
+                  ? Icons.folder_open_rounded
+                  : Icons.folder_rounded)
             : entry.isArchive
             ? Icons.folder_zip_rounded
             : entry.isDiskImage
@@ -689,174 +945,224 @@ class MaterialPaneView extends StatelessWidget {
             ? controller.typeAheadQuery
             : summary.filterQuery;
 
-        return InkWell(
-          onTap: () {
-            if (controller.isInlineRenaming && !isRenaming) {
-              controller.commitInlineRename();
-            }
-            controller.setCursor(side, index, ensureVisible: false);
-          },
-          onDoubleTap: () {
-            if (isRenaming) return;
-            controller.setCursor(side, index, ensureVisible: false);
-            controller.activateFocusedEntry();
-          },
-          onSecondaryTapDown: (details) => controller.showRowContextMenu(
+        Offset? lastTapGlobalPos;
+        Widget rowWidget = InkWell(
+          onTapDown: (details) => lastTapGlobalPos = details.globalPosition,
+          onTap: () => controller.handleRowTap(
             side,
             index,
-            details.globalPosition,
+            globalPosition: lastTapGlobalPos,
           ),
-          child: Ink(
-            decoration: BoxDecoration(
-              color: rowBg,
-              border: (activeCur || isRenaming)
-                  ? Border(
-                      left: BorderSide(
-                        color: isRenaming
-                            ? p.selectedText
-                            : p.primaryAccent,
-                        width: 4.0,
-                      ),
-                    )
-                  : null,
-            ),
-            padding: EdgeInsets.only(
-              left: (activeCur || isRenaming) ? 6.0 : 10,
-              right: 10,
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  flex: 5,
-                  child: isRenaming
-                      ? _buildMaterialInlineRenameEditor(p, icon)
-                      : Row(
-                          children: [
-                            Icon(icon, size: 16, color: iconColor),
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: buildHighlightedNameText(
-                                displayText: entry.isDir
-                                    ? entry.name
-                                    : entry.stem,
-                                extSuffix: (!entry.isDir && !entry.isParent)
-                                    ? entry.ext
-                                    : '',
-                                extColor: extColor,
-                                query: entry.isParent ? '' : highlightQuery,
-                                palette: p,
-                                isActiveCursor: activeCur,
-                                baseStyle: TextStyle(
-                                  fontSize: 12.5,
-                                  color: nameColor,
-                                  fontWeight:
-                                      entry.isDir ||
-                                          entry.selected ||
-                                          activeCur
-                                      ? FontWeight.w500
-                                      : FontWeight.w400,
-                                ),
-                              ),
-                            ),
-                            if (!entry.isParent) ...[
-                              const SizedBox(width: 6),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 5.5,
-                                  vertical: 1,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: p.footerBg,
-                                  borderRadius: BorderRadius.circular(4),
-                                  border: Border.all(
-                                    color: p.dividerColor,
-                                    width: 1,
-                                  ),
-                                ),
-                                child: Text(
-                                  entry.typeBadge,
-                                  style: TextStyle(
-                                    fontFamily: 'Menlo',
-                                    fontSize: 9.5,
-                                    color: p.mutedText,
-                                    fontWeight: FontWeight.w400,
-                                  ),
-                                ),
-                              ),
-                            ],
-                            if (activeCur && !entry.isParent) ...[
-                              const SizedBox(width: 6),
-                              InkWell(
-                                onTap: () => controller.startInlineRename(
-                                  side: side,
-                                  rowIndex: index,
-                                ),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 1.5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: p.paneBgEven,
-                                    borderRadius: BorderRadius.circular(4),
-                                    border: Border.all(
-                                      color: p.primaryAccent,
-                                      width: 1,
-                                    ),
-                                  ),
-                                  child: Text(
-                                    '✎ Rename',
-                                    style: TextStyle(
-                                      fontFamily: 'Menlo',
-                                      fontSize: 9.5,
-                                      fontWeight: FontWeight.w500,
-                                      color: p.primaryAccent,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
+          child: Opacity(
+            opacity: isCut ? 0.55 : 1.0,
+            child: Ink(
+              decoration: BoxDecoration(
+                color: rowBg,
+                border: dropAccent != null
+                    ? Border.all(color: dropAccent, width: 1.4)
+                    : (activeCur || isRenaming)
+                    ? Border(
+                        left: BorderSide(
+                          color: (isRenaming || entry.selected)
+                              ? p.selectedText
+                              : p.primaryAccent,
+                          width: 4.0,
                         ),
-                ),
-                SizedBox(
-                  width: 90,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: Text(
-                      entry.displaySize,
-                      textAlign: TextAlign.right,
-                      style: TextStyle(
-                        fontFamily: 'Menlo',
-                        fontSize: 11.5,
-                        color: sizeColor,
-                        fontWeight: FontWeight.w400,
+                      )
+                    : null,
+              ),
+              padding: EdgeInsets.only(
+                left: (activeCur || isRenaming) && dropAccent == null
+                    ? 6.0
+                    : 10,
+                right: 10,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    flex: 5,
+                    child: isRenaming
+                        ? _buildMaterialInlineRenameEditor(p, icon)
+                        : Row(
+                            children: [
+                              TreeRowHierarchyPrefix(
+                                entry: entry,
+                                paneMaxDepth: summary.maxDepth,
+                                palette: p,
+                                onToggleExpand: () => controller
+                                    .toggleFolderExpandAtRow(
+                                      side: side,
+                                      rowIndex: index,
+                                    ),
+                              ),
+                              if (entry.selected && !entry.isParent)
+                                SelectionCheckBadge(palette: p),
+                              Icon(icon, size: 16, color: iconColor),
+                              const SizedBox(width: 7),
+                              Flexible(
+                                child: buildHighlightedNameText(
+                                  displayText: entry.isDir
+                                      ? entry.name
+                                      : entry.stem,
+                                  extSuffix: (!entry.isDir && !entry.isParent)
+                                      ? entry.ext
+                                      : '',
+                                  extColor: extColor,
+                                  query: entry.isParent ? '' : highlightQuery,
+                                  palette: p,
+                                  isActiveCursor: activeCur,
+                                  baseStyle: TextStyle(
+                                    fontSize: 12.5,
+                                    color: nameColor,
+                                    fontWeight:
+                                        entry.isDir ||
+                                            entry.selected ||
+                                            activeCur
+                                        ? FontWeight.w600
+                                        : FontWeight.w400,
+                                  ),
+                                ),
+                              ),
+                              SemanticEntryBadges(
+                                entry: entry,
+                                isCut: isCut,
+                                palette: p,
+                              ),
+                              if (rowDropHover != null)
+                                RowDropTargetBadge(
+                                  hover: rowDropHover,
+                                  palette: p,
+                                ),
+                              if (activeCur &&
+                                  !entry.isParent &&
+                                  rowDropHover == null) ...[
+                                const SizedBox(width: 6),
+                                InkWell(
+                                  onTap: () => controller.startInlineRename(
+                                    side: side,
+                                    rowIndex: index,
+                                  ),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 1.5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: p.paneBgEven,
+                                      borderRadius: BorderRadius.circular(4),
+                                      border: Border.all(
+                                        color: p.secondaryAccent,
+                                        width: 1,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      '✎ Rename',
+                                      style: TextStyle(
+                                        fontFamily: 'Menlo',
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: p.secondaryAccent,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                  ),
+                  SizedBox(
+                    width: 90,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Text(
+                        entry.displaySize,
+                        textAlign: TextAlign.right,
+                        style: TextStyle(
+                          fontFamily: 'Menlo',
+                          fontSize: 11.5,
+                          color: sizeColor,
+                          fontWeight: entry.size >= 10 * 1024 * 1024
+                              ? FontWeight.w700
+                              : FontWeight.w400,
+                        ),
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                ),
-                SizedBox(
-                  width: 134,
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: 8),
-                    child: Text(
-                      entry.displayDate,
-                      textAlign: TextAlign.right,
-                      style: TextStyle(
-                        fontFamily: 'Menlo',
-                        fontSize: 11,
-                        color: metaColor,
+                  SizedBox(
+                    width: 134,
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: Text(
+                        entry.displayDate,
+                        textAlign: TextAlign.right,
+                        style: TextStyle(
+                          fontFamily: 'Menlo',
+                          fontSize: 11,
+                          color: dateColor,
+                          fontWeight: entry.isModifiedToday
+                              ? FontWeight.w600
+                              : FontWeight.w400,
+                        ),
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         );
+
+        rowWidget = FerroDraggableRow(
+          controller: controller,
+          side: side,
+          rowIndex: index,
+          entry: entry,
+          enabled: !entry.isParent && !isRenaming,
+          child: rowWidget,
+        );
+
+        if (isFolderTarget && rowZoneId != null && rowDropDir != null) {
+          rowWidget = FerroDropZone(
+            controller: controller,
+            zoneId: rowZoneId,
+            side: side,
+            kind: entry.isParent
+                ? DropTargetKind.parentRow
+                : DropTargetKind.folderRow,
+            targetDirPath: rowDropDir,
+            label: entry.isParent ? '.. (Parent)' : entry.relPath,
+            isReadOnlyArchive: rowIsArchive,
+            clipToScrollableViewport: true,
+            child: rowWidget,
+          );
+        }
+
+        return rowWidget;
       },
+    );
+
+    final interactiveList = GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTap: () => controller.handleEmptyAreaClick(side),
+      child: listView,
+    );
+
+    if (paneDropHover == null) {
+      return interactiveList;
+    }
+
+    return Stack(
+      children: [
+        interactiveList,
+        Positioned(
+          top: 6,
+          left: 8,
+          right: 8,
+          child: PaneDropOverlayBanner(hover: paneDropHover, palette: p),
+        ),
+      ],
     );
   }
 
@@ -990,6 +1296,10 @@ class MaterialPaneView extends StatelessWidget {
         ? '★ Selected: ${formatBytes(summary.selectedBytes)} in ${summary.selectedFiles} file(s), ${summary.selectedDirs} folder(s)'
         : '${summary.totalDirs} folder(s), ${summary.totalFiles} file(s) (${formatBytes(summary.totalBytes)})';
 
+    final rightHint = summary.maxDepth > 0
+        ? 'Tree L${summary.maxDepth} (←/→ Fold)'
+        : 'Drag•Drop | ⌘C/⌘V';
+
     return Container(
       height: 26,
       padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -1001,22 +1311,62 @@ class MaterialPaneView extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Flexible(
-            child: Text(
-              text,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: hasSel ? FontWeight.w700 : FontWeight.w500,
-                color: hasSel ? p.selectedText : p.semiHighlightedText,
-              ),
-              overflow: TextOverflow.ellipsis,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    text,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: hasSel ? FontWeight.w700 : FontWeight.w500,
+                      color: hasSel ? p.selectedText : p.semiHighlightedText,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (hasSel) ...[
+                  const SizedBox(width: 7),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(4),
+                    onTap: () => controller.selectAll(false, side: side),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 1.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: p.selectedRowBg,
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(
+                          color: p.selectedText.withValues(alpha: 0.6),
+                          width: 1,
+                        ),
+                      ),
+                      child: Text(
+                        '✕ Clear',
+                        style: TextStyle(
+                          fontFamily: 'Menlo',
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                          color: p.selectedText,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
           Text(
-            'F2 / ⇧F6: Rename',
+            rightHint,
             style: TextStyle(
               fontFamily: 'Menlo',
               fontSize: 10.5,
-              color: p.mutedText,
+              fontWeight: summary.maxDepth > 0
+                  ? FontWeight.w600
+                  : FontWeight.w400,
+              color: summary.maxDepth > 0 ? p.primaryAccent : p.mutedText,
             ),
           ),
         ],

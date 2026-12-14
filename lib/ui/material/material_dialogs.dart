@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
-import '../../core/models.dart';
 import '../../state/commander_controller.dart';
+import '../common/content_diff_modal.dart';
 import '../common/deep_compare_modal.dart';
+import '../common/default_apps_modal.dart';
 import '../common/favorites_hotlist_modal.dart';
+import '../common/file_ops_modals.dart';
 import '../common/file_search_modal.dart';
+import '../common/lister_modal.dart';
 import '../common/open_with_overlays.dart';
+import '../common/quick_toolbar_customizer_modal.dart';
+import '../common/remote_vfs_modal.dart';
 
 class MaterialDialogOverlay extends StatelessWidget {
   final CommanderController controller;
@@ -17,23 +22,58 @@ class MaterialDialogOverlay extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
+    Widget modal;
+    switch (controller.activeDialog) {
+      case ActiveDialog.lister:
+        modal = ListerModal(controller: controller);
+        break;
+      case ActiveDialog.openWithPalette:
+        modal = OpenWithPaletteCard(controller: controller);
+        break;
+      case ActiveDialog.defaultApps:
+        modal = DefaultAppsModal(controller: controller);
+        break;
+      case ActiveDialog.favoritesHotlist:
+        modal = FavoritesHotlistModal(controller: controller);
+        break;
+      case ActiveDialog.fileSearch:
+        modal = FileSearchModal(controller: controller);
+        break;
+      case ActiveDialog.deepCompare:
+        modal = DeepCompareModal(controller: controller);
+        break;
+      case ActiveDialog.contentDiff:
+        modal = ContentDiffModal(controller: controller);
+        break;
+      case ActiveDialog.overwriteConflict:
+        modal = OverwriteConflictModal(controller: controller);
+        break;
+      case ActiveDialog.packArchive:
+        modal = ArchivePackModal(controller: controller);
+        break;
+      case ActiveDialog.unpackArchive:
+        modal = ArchiveUnpackModal(controller: controller);
+        break;
+      case ActiveDialog.attributesModal:
+        modal = AttributesPermissionsModal(controller: controller);
+        break;
+      case ActiveDialog.checksumModal:
+        modal = ChecksumModal(controller: controller);
+        break;
+      case ActiveDialog.remoteConnections:
+        modal = RemoteVfsModal(controller: controller);
+        break;
+      case ActiveDialog.customizeToolbar:
+        modal = QuickToolbarCustomizerModal(controller: controller);
+        break;
+      default:
+        modal = _buildMaterialActionDialog(context, controller);
+    }
+
     return Container(
       color: Colors.black54,
       alignment: Alignment.center,
-      child: GestureDetector(
-        onTap: () {},
-        child: controller.activeDialog == ActiveDialog.lister
-            ? _buildMaterialLister(context, controller)
-            : controller.activeDialog == ActiveDialog.openWithPalette
-            ? OpenWithPaletteCard(controller: controller)
-            : controller.activeDialog == ActiveDialog.favoritesHotlist
-            ? FavoritesHotlistModal(controller: controller)
-            : controller.activeDialog == ActiveDialog.fileSearch
-            ? FileSearchModal(controller: controller)
-            : controller.activeDialog == ActiveDialog.deepCompare
-            ? DeepCompareModal(controller: controller)
-            : _buildMaterialActionDialog(context, controller),
-      ),
+      child: GestureDetector(onTap: () {}, child: modal),
     );
   }
 
@@ -49,6 +89,7 @@ class MaterialDialogOverlay extends StatelessWidget {
     IconData leadingIcon = Icons.folder_copy_outlined;
     bool isDestructive = false;
     bool showInput = true;
+    bool supportsQueue = false;
 
     switch (ctrl.activeDialog) {
       case ActiveDialog.copyConfirm:
@@ -56,12 +97,14 @@ class MaterialDialogOverlay extends StatelessWidget {
         title = 'Copy ${targets.length} item(s) (F5)';
         subtitle = 'Destination directory (APFS clonefile/copyfile):';
         primaryLabel = 'Copy (Enter)';
+        supportsQueue = true;
         break;
       case ActiveDialog.moveConfirm:
         leadingIcon = Icons.drive_file_move_rounded;
         title = 'Move / Rename ${targets.length} item(s) (F6)';
         subtitle = 'Destination path:';
         primaryLabel = 'Move (Enter)';
+        supportsQueue = true;
         break;
       case ActiveDialog.mkdirPrompt:
         leadingIcon = Icons.create_new_folder_rounded;
@@ -69,24 +112,39 @@ class MaterialDialogOverlay extends StatelessWidget {
         subtitle = 'Parent: ${ctrl.activeTab.summary.currentPath}';
         primaryLabel = 'Create (Enter)';
         break;
+      case ActiveDialog.createFilePrompt:
+        leadingIcon = Icons.note_add_rounded;
+        title = 'Create & Edit New File (Shift+F4)';
+        subtitle =
+            'Filename or nested path in ${ctrl.activeTab.summary.currentPath}:';
+        primaryLabel = 'Create File (Enter)';
+        break;
       case ActiveDialog.deleteConfirm:
         showInput = false;
         isDestructive = true;
+        supportsQueue = true;
         leadingIcon = Icons.delete_outline_rounded;
         title = ctrl.deleteUseTrash
             ? 'Move ${targets.length} item(s) to Trash? (F8)'
             : 'Permanently delete ${targets.length} item(s)? (Shift+F8)';
-        subtitle = targets.take(4).join('\n') +
+        subtitle =
+            targets.take(4).join('\n') +
             (targets.length > 4 ? '\n...and ${targets.length - 4} more' : '');
         primaryLabel = ctrl.deleteUseTrash
             ? 'Move to Trash (Enter)'
             : 'Delete Forever (Enter)';
         break;
       case ActiveDialog.selectPattern:
-        leadingIcon = Icons.checklist_rounded;
-        title = 'Select by Wildcard Pattern (+)';
-        subtitle = 'Example: *.dart, *.rs, *config*';
-        primaryLabel = 'Select Matching (Enter)';
+        leadingIcon = ctrl.patternSelectMode
+            ? Icons.checklist_rounded
+            : Icons.remove_done_rounded;
+        title = ctrl.patternSelectMode
+            ? 'Select Files & Folders by Pattern (+)'
+            : 'Unselect Files & Folders by Pattern (-)';
+        subtitle = 'Wildcard mask(s), e.g. *.dart; *.rs, *config*, or *.*:';
+        primaryLabel = ctrl.patternSelectMode
+            ? 'Select Matching (Enter)'
+            : 'Unselect Matching (Enter)';
         break;
       case ActiveDialog.gotoPath:
         leadingIcon = Icons.directions_rounded;
@@ -103,7 +161,7 @@ class MaterialDialogOverlay extends StatelessWidget {
       color: cs.surfaceContainerHigh,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       child: Container(
-        width: 500,
+        width: 520,
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -167,6 +225,13 @@ class MaterialDialogOverlay extends StatelessWidget {
                   onPressed: ctrl.closeDialog,
                   child: const Text('Cancel (Esc)'),
                 ),
+                if (supportsQueue) ...[
+                  const SizedBox(width: 8),
+                  OutlinedButton(
+                    onPressed: ctrl.queueActiveDialogInBackground,
+                    child: const Text('F2 Queue'),
+                  ),
+                ],
                 const SizedBox(width: 10),
                 FilledButton(
                   style: isDestructive
@@ -179,120 +244,6 @@ class MaterialDialogOverlay extends StatelessWidget {
                   child: Text(primaryLabel),
                 ),
               ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMaterialLister(
-    BuildContext context,
-    CommanderController ctrl,
-  ) {
-    final cs = Theme.of(context).colorScheme;
-    final slice = ctrl.listerSlice;
-    if (slice == null) return const SizedBox.shrink();
-
-    return Card(
-      elevation: 16,
-      color: cs.surfaceContainerHigh,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      child: SizedBox(
-        width: 980,
-        height: 650,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              child: Row(
-                children: [
-                  Icon(Icons.memory_rounded, color: cs.primary),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'F3 Lister (mmap) — ${slice.filePath} (${formatBytes(slice.fileSize)})',
-                      style: const TextStyle(
-                        fontFamily: 'Menlo',
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  SegmentedButton<bool>(
-                    segments: const [
-                      ButtonSegment(
-                        value: false,
-                        label: Text('1: Text'),
-                        icon: Icon(Icons.notes_rounded, size: 16),
-                      ),
-                      ButtonSegment(
-                        value: true,
-                        label: Text('3: Hex'),
-                        icon: Icon(Icons.data_object_rounded, size: 16),
-                      ),
-                    ],
-                    selected: {ctrl.listerHexMode},
-                    onSelectionChanged: (s) =>
-                        ctrl.setListerMode(hex: s.first),
-                  ),
-                  const SizedBox(width: 10),
-                  IconButton.filledTonal(
-                    tooltip: 'Previous Page (PgUp)',
-                    onPressed: () => ctrl.pageLister(-16384),
-                    icon: const Icon(Icons.chevron_left_rounded),
-                  ),
-                  const SizedBox(width: 4),
-                  IconButton.filledTonal(
-                    tooltip: 'Next Page (PgDn)',
-                    onPressed: () => ctrl.pageLister(16384),
-                    icon: const Icon(Icons.chevron_right_rounded),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton.tonalIcon(
-                    onPressed: ctrl.closeDialog,
-                    icon: const Icon(Icons.close_rounded, size: 16),
-                    label: const Text('Close'),
-                  ),
-                ],
-              ),
-            ),
-            const Divider(height: 1),
-            Expanded(
-              child: Container(
-                color: cs.surfaceContainerLowest,
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: SelectableText(
-                    slice.error ?? slice.content,
-                    style: TextStyle(
-                      fontFamily: 'Menlo',
-                      fontSize: 12,
-                      height: 1.45,
-                      color: cs.onSurface,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-              decoration: BoxDecoration(
-                color: cs.surfaceContainer,
-                borderRadius: const BorderRadius.vertical(
-                  bottom: Radius.circular(20),
-                ),
-              ),
-              child: Text(
-                'Offset: ${slice.offset} / ${slice.fileSize} bytes  •  Shortcuts: [1] Text  [3] Hex  [PgUp/PgDn] Page  [Esc/Enter] Close',
-                style: TextStyle(
-                  fontFamily: 'Menlo',
-                  fontSize: 11,
-                  color: cs.onSurfaceVariant,
-                ),
-              ),
             ),
           ],
         ),

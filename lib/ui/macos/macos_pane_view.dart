@@ -2,7 +2,10 @@ import 'package:flutter/cupertino.dart';
 import '../../core/models.dart';
 import '../../core/theme_palette.dart';
 import '../../state/commander_controller.dart';
+import '../common/drag_drop_widgets.dart';
 import '../common/file_search_modal.dart';
+import '../common/quick_view_pane.dart';
+import '../common/tree_depth_widgets.dart';
 
 class MacosPaneView extends StatelessWidget {
   final CommanderController controller;
@@ -19,36 +22,51 @@ class MacosPaneView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (controller.isPaneShowingQuickView(side)) {
+      return QuickViewPane(controller: controller);
+    }
     final p = controller.palette;
     final summary = tab.summary;
-    final activeBorderColor = isActive ? p.activeBorder : p.inactiveBorder;
+    final paneDropHover = controller.dropHoverForPane(side);
+    final borderColor = paneDropHover != null
+        ? resolveDropHoverColor(p, paneDropHover)
+        : (isActive ? p.activeBorder : p.inactiveBorder);
+    final borderWidth = paneDropHover != null ? 2.2 : (isActive ? 1.8 : 1.0);
+    final sideTitle = side == PaneSide.left ? 'Left Pane' : 'Right Pane';
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: (_) => controller.setActiveSide(side),
-      child: Container(
-        decoration: BoxDecoration(
-          color: p.paneBgEven,
-          border: Border.all(
-            color: activeBorderColor,
-            width: isActive ? 1.8 : 1.0,
+    return FerroDropZone(
+      controller: controller,
+      zoneId: 'pane:${side.name}',
+      side: side,
+      kind: DropTargetKind.pane,
+      targetDirPath: summary.currentPath,
+      label: '$sideTitle (${tab.title})',
+      isReadOnlyArchive: tab.isInsideArchive,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => controller.setActiveSide(side),
+        child: Container(
+          decoration: BoxDecoration(
+            color: p.paneBgEven,
+            border: Border.all(color: borderColor, width: borderWidth),
           ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _buildTabBar(p),
-            _buildPathBar(p, summary),
-            _buildColumnHeaders(p, summary),
-            Expanded(child: _buildFileList(p, summary)),
-            if (isActive && controller.typeAheadQuery.isNotEmpty)
-              TypeAheadJumpBar(controller: controller),
-            if (isActive &&
-                (controller.filterBarVisible ||
-                    summary.filterQuery.isNotEmpty))
-              _buildQuickFilterBar(p, summary),
-            _buildPaneFooter(p, summary),
-          ],
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildTabBar(p),
+              _buildPathBar(p, summary),
+              _buildColumnHeaders(p, summary),
+              if (tab.isLoadingRemote) _buildRemoteLoadingStrip(p),
+              Expanded(child: _buildFileList(p, summary, paneDropHover)),
+              if (isActive && controller.typeAheadQuery.isNotEmpty)
+                TypeAheadJumpBar(controller: controller),
+              if (isActive &&
+                  (controller.filterBarVisible ||
+                      summary.filterQuery.isNotEmpty))
+                _buildQuickFilterBar(p, summary),
+              _buildPaneFooter(p, summary),
+            ],
+          ),
         ),
       ),
     );
@@ -56,6 +74,7 @@ class MacosPaneView extends StatelessWidget {
 
   IconData _iconForTabPath(String path, bool isArchive) {
     if (isArchive) return CupertinoIcons.archivebox_fill;
+    if (isRemoteVfsUri(path)) return CupertinoIcons.cloud_fill;
     final lower = path.toLowerCase();
     if (lower.endsWith('/downloads')) {
       return CupertinoIcons.arrow_down_circle_fill;
@@ -70,7 +89,6 @@ class MacosPaneView extends StatelessWidget {
     return CupertinoIcons.folder_fill;
   }
 
-  /// Design B: 2-Line Context Tabs (Folder Name + Item Count on top, Parent Path below)
   Widget _buildTabBar(TcThemePalette p) {
     final tabs = controller.tabsFor(side);
     final activeIdx = controller.activeTabIndexFor(side);
@@ -79,9 +97,7 @@ class MacosPaneView extends StatelessWidget {
     return Container(
       height: 44,
       padding: const EdgeInsets.only(left: 6, right: 4, top: 4),
-      decoration: BoxDecoration(
-        color: p.windowBg,
-      ),
+      decoration: BoxDecoration(color: p.windowBg),
       child: Row(
         children: [
           Expanded(
@@ -95,43 +111,65 @@ class MacosPaneView extends StatelessWidget {
                   t.displayPath,
                   t.isInsideArchive,
                 );
+                final tabAccent = selected && isActive
+                    ? p.primaryAccent
+                    : p.secondaryAccent;
+                final tabZoneId = 'tab:${side.name}:$idx';
 
-                return GestureDetector(
-                  onTap: () => controller.selectTab(side, idx),
-                  child: Opacity(
-                    opacity: selected ? 1.0 : 0.68,
-                    child: Container(
-                      constraints: const BoxConstraints(
-                        minWidth: 135,
-                        maxWidth: 235,
-                      ),
-                      margin: const EdgeInsets.only(right: 4),
-                      decoration: BoxDecoration(
-                        color: selected ? activeSurface : p.footerBg,
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(8),
-                        ),
-                        border: Border(
-                          top: BorderSide(color: p.dividerColor, width: 1),
-                          left: BorderSide(color: p.dividerColor, width: 1),
-                          right: BorderSide(color: p.dividerColor, width: 1),
-                        ),
-                      ),
-                      child: ClipRRect(
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(7),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Container(
-                              height: 2.5,
-                              color: selected
-                                  ? (isActive
-                                        ? p.primaryAccent
-                                        : p.semiHighlightedText)
-                                  : const Color(0x00000000),
+                return FerroDropZone(
+                  controller: controller,
+                  zoneId: tabZoneId,
+                  side: side,
+                  kind: DropTargetKind.tab,
+                  targetDirPath: t.summary.currentPath,
+                  label: 'Tab ${idx + 1} (${t.title})',
+                  isReadOnlyArchive: t.isInsideArchive,
+                  tabIndex: idx,
+                  builder: (context, tabHover, _) {
+                    final hoverColor = tabHover != null
+                        ? resolveDropHoverColor(p, tabHover)
+                        : null;
+                    final borderSide = BorderSide(
+                      color: hoverColor ?? p.dividerColor,
+                      width: hoverColor != null ? 1.6 : 1.0,
+                    );
+                    return GestureDetector(
+                      onTap: () => controller.selectTab(side, idx),
+                      child: Opacity(
+                        opacity: (selected || hoverColor != null) ? 1.0 : 0.72,
+                        child: Container(
+                          constraints: const BoxConstraints(
+                            minWidth: 135,
+                            maxWidth: 235,
+                          ),
+                          margin: const EdgeInsets.only(right: 4),
+                          decoration: BoxDecoration(
+                            color: hoverColor != null
+                                ? hoverColor.withValues(alpha: 0.18)
+                                : (selected ? activeSurface : p.footerBg),
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(8),
                             ),
+                            border: Border(
+                              top: borderSide,
+                              left: borderSide,
+                              right: borderSide,
+                            ),
+                          ),
+                          child: ClipRRect(
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(7),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Container(
+                                  height: 2.5,
+                                  color: hoverColor ??
+                                      (selected
+                                          ? tabAccent
+                                          : const Color(0x00000000)),
+                                ),
                             Expanded(
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
@@ -159,7 +197,7 @@ class MacosPaneView extends StatelessWidget {
                                               : p.mutedText,
                                           fontSize: 10,
                                           fontFamily: 'Menlo',
-                                          fontWeight: FontWeight.w500,
+                                          fontWeight: FontWeight.w600,
                                         ),
                                       ),
                                     ),
@@ -204,7 +242,8 @@ class MacosPaneView extends StatelessWidget {
                                                       vertical: 0.5,
                                                     ),
                                                 decoration: BoxDecoration(
-                                                  color: p.paneBgOdd,
+                                                  color: p.primaryAccent
+                                                      .withValues(alpha: 0.14),
                                                   borderRadius:
                                                       BorderRadius.circular(4),
                                                 ),
@@ -216,7 +255,7 @@ class MacosPaneView extends StatelessWidget {
                                                         : p.mutedText,
                                                     fontSize: 9.5,
                                                     fontFamily: 'Menlo',
-                                                    fontWeight: FontWeight.w500,
+                                                    fontWeight: FontWeight.w600,
                                                   ),
                                                 ),
                                               ),
@@ -228,7 +267,6 @@ class MacosPaneView extends StatelessWidget {
                                               color: p.mutedText,
                                               fontSize: 9.5,
                                               fontFamily: 'Menlo',
-                                              fontWeight: FontWeight.w400,
                                             ),
                                             overflow: TextOverflow.ellipsis,
                                           ),
@@ -257,6 +295,8 @@ class MacosPaneView extends StatelessWidget {
                     ),
                   ),
                 );
+                  },
+                );
               },
             ),
           ),
@@ -276,14 +316,34 @@ class MacosPaneView extends StatelessWidget {
   }
 
   Widget _buildPathBar(TcThemePalette p, PaneSummaryModel summary) {
-    final segments = tab.displayPath
-        .split('/')
-        .where((s) => s.isNotEmpty)
-        .toList();
+    final isRemote = tab.isRemoteVfs;
+    String rootTargetPath = '/';
+    String rootLabel = '/';
+    List<String> segments;
+    if (isRemote) {
+      final raw = tab.displayPath;
+      final schemeIdx = raw.indexOf('://');
+      final rest = raw.substring(schemeIdx + 3);
+      final slashIdx = rest.indexOf('/');
+      final profileId = slashIdx < 0 ? rest : rest.substring(0, slashIdx);
+      final scheme = raw.substring(0, schemeIdx);
+      rootTargetPath = '$scheme://$profileId/';
+      rootLabel = '☁ ${remoteProtocolBadge(scheme)}:$profileId';
+      final remPath = slashIdx < 0 ? '' : rest.substring(slashIdx + 1);
+      segments = remPath.split('/').where((s) => s.isNotEmpty).toList();
+    } else {
+      segments = tab.displayPath
+          .split('/')
+          .where((s) => s.isNotEmpty)
+          .toList();
+    }
     final sideLabel = side == PaneSide.left ? 'LEFT' : 'RIGHT';
 
-    return Container(
-      height: 32,
+    return LayoutBuilder(
+      builder: (context, barConstraints) {
+        final showVolume = !isRemote && barConstraints.maxWidth >= 560;
+        return Container(
+          height: 32,
       padding: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(
         color: isActive ? p.headerBg : p.footerBg,
@@ -291,7 +351,6 @@ class MacosPaneView extends StatelessWidget {
       ),
       child: Row(
         children: [
-          // Explicit Active/Inactive Pane Identity Badge
           Container(
             margin: const EdgeInsets.only(right: 6),
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -309,7 +368,7 @@ class MacosPaneView extends StatelessWidget {
                 color: isActive ? p.cursorActiveText : p.mutedText,
                 fontSize: 10,
                 fontFamily: 'Menlo',
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),
@@ -335,8 +394,7 @@ class MacosPaneView extends StatelessWidget {
                   final host = tab.archiveFilePath!;
                   final parentDir = host.substring(0, host.lastIndexOf('/'));
                   final name = host.split('/').last;
-                  tab.archiveFilePath = null;
-                  tab.archiveMountDir = null;
+                  tab.cleanupArchiveStaging();
                   controller.navigateToPath(
                     parentDir.isEmpty ? '/' : parentDir,
                     side: side,
@@ -363,32 +421,74 @@ class MacosPaneView extends StatelessWidget {
                 ),
               ),
             ),
+          if (isRemote)
+            GestureDetector(
+              onTap: () => controller.disconnectRemotePane(side: side),
+              child: Container(
+                margin: const EdgeInsets.only(right: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: p.primaryAccent.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: p.primaryAccent, width: 1),
+                ),
+                child: Text(
+                  '⏏ Disconnect',
+                  style: TextStyle(
+                    color: p.primaryAccent,
+                    fontSize: 10.5,
+                    fontFamily: 'Menlo',
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
           Expanded(
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  GestureDetector(
-                    onTap: () => controller.navigateToPath('/', side: side),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 5,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: p.paneBgOdd,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        '/',
-                        style: TextStyle(
-                          color: p.primaryAccent,
-                          fontSize: 11.5,
-                          fontFamily: 'Menlo',
-                          fontWeight: FontWeight.w800,
+                  FerroDropZone(
+                    controller: controller,
+                    zoneId: 'crumb:${side.name}:$rootTargetPath',
+                    side: side,
+                    kind: DropTargetKind.breadcrumb,
+                    targetDirPath: rootTargetPath,
+                    label: rootLabel,
+                    enabled: !tab.isInsideArchive,
+                    builder: (context, crumbHover, _) {
+                      final hCol = crumbHover != null
+                          ? resolveDropHoverColor(p, crumbHover)
+                          : null;
+                      return GestureDetector(
+                        onTap: () =>
+                            controller.navigateToPath(rootTargetPath, side: side),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: hCol != null
+                                ? hCol.withValues(alpha: 0.22)
+                                : p.paneBgOdd,
+                            borderRadius: BorderRadius.circular(4),
+                            border: hCol != null
+                                ? Border.all(color: hCol, width: 1.2)
+                                : null,
+                          ),
+                          child: Text(
+                            rootLabel,
+                            style: TextStyle(
+                              color: hCol ?? p.primaryAccent,
+                              fontSize: 11.5,
+                              fontFamily: 'Menlo',
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
+                      );
+                    },
                   ),
                   for (int i = 0; i < segments.length; i++) ...[
                     Padding(
@@ -399,80 +499,122 @@ class MacosPaneView extends StatelessWidget {
                         color: p.mutedText,
                       ),
                     ),
-                    GestureDetector(
-                      onTap: () {
-                        final targetPath =
-                            '/${segments.take(i + 1).join('/')}';
-                        controller.navigateToPath(targetPath, side: side);
+                    Builder(
+                      builder: (context) {
+                        final joined = segments.take(i + 1).join('/');
+                        final targetPath = isRemote
+                            ? '$rootTargetPath$joined'
+                            : '/$joined';
+                        return FerroDropZone(
+                          controller: controller,
+                          zoneId: 'crumb:${side.name}:$targetPath',
+                          side: side,
+                          kind: DropTargetKind.breadcrumb,
+                          targetDirPath: targetPath,
+                          label: segments[i],
+                          enabled: !tab.isInsideArchive,
+                          builder: (context, crumbHover, _) {
+                            final hCol = crumbHover != null
+                                ? resolveDropHoverColor(p, crumbHover)
+                                : null;
+                            return GestureDetector(
+                              onTap: () {
+                                controller.navigateToPath(
+                                  targetPath,
+                                  side: side,
+                                );
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: hCol != null
+                                      ? hCol.withValues(alpha: 0.22)
+                                      : (i == segments.length - 1 && isActive
+                                            ? p.primaryAccent
+                                            : p.paneBgOdd),
+                                  borderRadius: BorderRadius.circular(4),
+                                  border: hCol != null
+                                      ? Border.all(color: hCol, width: 1.2)
+                                      : null,
+                                ),
+                                child: Text(
+                                  segments[i],
+                                  style: TextStyle(
+                                    color: hCol != null
+                                        ? p.fileImportantText
+                                        : (i == segments.length - 1 && isActive
+                                              ? p.cursorActiveText
+                                              : p.semiHighlightedText),
+                                    fontSize: 11.5,
+                                    fontWeight: (i == segments.length - 1 ||
+                                            hCol != null)
+                                        ? FontWeight.w600
+                                        : FontWeight.w400,
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        );
                       },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: i == segments.length - 1 && isActive
-                              ? p.primaryAccent
-                              : p.paneBgOdd,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          segments[i],
-                          style: TextStyle(
-                            color: i == segments.length - 1 && isActive
-                                ? p.cursorActiveText
-                                : p.semiHighlightedText,
-                            fontSize: 11.5,
-                            fontWeight: i == segments.length - 1
-                                ? FontWeight.w500
-                                : FontWeight.w400,
-                          ),
-                        ),
-                      ),
                     ),
                   ],
                 ],
               ),
             ),
           ),
-          const SizedBox(width: 6),
-          GestureDetector(
-            onTap: () => controller.startInlineRename(side: side),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-              decoration: BoxDecoration(
-                color: p.paneBgOdd,
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(
-                  color: p.dividerColor,
-                  width: 1,
+          if (!isRemote) ...[
+            const SizedBox(width: 6),
+            TreeDepthSelector(
+              currentDepth: summary.maxDepth,
+              treeTruncated: summary.treeTruncated,
+              palette: p,
+              onSelectDepth: (d) => controller.setTreeDepth(d, side: side),
+            ),
+            const SizedBox(width: 4),
+            GestureDetector(
+              onTap: () => controller.toggleBranchView(side: side),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: summary.branchView
+                      ? p.execText.withValues(alpha: 0.22)
+                      : p.paneBgOdd,
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(
+                    color: summary.branchView ? p.execText : p.dividerColor,
+                    width: 1,
+                  ),
                 ),
-              ),
-              child: Text(
-                'F2 Rename',
-                style: TextStyle(
-                  color: p.fileImportantText,
-                  fontSize: 10.5,
-                  fontFamily: 'Menlo',
-                  fontWeight: FontWeight.w500,
+                child: Text(
+                  'Branch',
+                  style: TextStyle(
+                    color: summary.branchView ? p.execText : p.mutedText,
+                    fontSize: 10,
+                    fontFamily: 'Menlo',
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
           const SizedBox(width: 5),
           GestureDetector(
             onTap: () => controller.openFavoritesHotlist(side: side),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
                 color: controller.isPathPinned(summary.currentPath)
                     ? p.selectedRowBg
-                    : p.paneBgOdd,
+                    : p.archiveText.withValues(alpha: 0.14),
                 borderRadius: BorderRadius.circular(4),
                 border: Border.all(
                   color: controller.isPathPinned(summary.currentPath)
                       ? p.selectedText
-                      : p.primaryAccent.withValues(alpha: 0.45),
+                      : p.archiveText.withValues(alpha: 0.5),
                   width: 1,
                 ),
               ),
@@ -486,55 +628,36 @@ class MacosPaneView extends StatelessWidget {
                     size: 11.5,
                     color: controller.isPathPinned(summary.currentPath)
                         ? p.selectedText
-                        : p.primaryAccent,
+                        : p.archiveText,
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: 3),
                   Text(
-                    'Favs ▾',
+                    'Favs',
                     style: TextStyle(
                       color: controller.isPathPinned(summary.currentPath)
                           ? p.selectedText
-                          : p.primaryAccent,
-                      fontSize: 10.5,
+                          : p.archiveText,
+                      fontSize: 10,
                       fontFamily: 'Menlo',
-                      fontWeight: FontWeight.w500,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ],
               ),
             ),
           ),
-          const SizedBox(width: 5),
-          GestureDetector(
-            onTap: () {
-              controller.setActiveSide(side);
-              controller.openGotoPathDialog();
-            },
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: p.paneBgOdd,
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Icon(
-                CupertinoIcons.compass,
-                size: 12,
-                color: p.primaryAccent,
-              ),
+          if (showVolume) ...[
+            const SizedBox(width: 6),
+            VolumeSpaceIndicator(
+              freeBytes: summary.volumeFreeBytes,
+              totalBytes: summary.volumeTotalBytes,
+              palette: p,
             ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            '${formatBytes(summary.volumeFreeBytes)} free',
-            style: TextStyle(
-              color: p.semiHighlightedText,
-              fontSize: 11,
-              fontFamily: 'Menlo',
-              fontWeight: FontWeight.w400,
-            ),
-          ),
+          ],
         ],
       ),
+        );
+      },
     );
   }
 
@@ -559,10 +682,12 @@ class MacosPaneView extends StatelessWidget {
           ),
           child: Text(
             '$title$arrow',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: isSorted ? p.primaryAccent : p.semiHighlightedText,
               fontSize: 11,
-              fontWeight: isSorted ? FontWeight.w600 : FontWeight.w400,
+              fontWeight: isSorted ? FontWeight.w700 : FontWeight.w500,
             ),
           ),
         ),
@@ -574,6 +699,14 @@ class MacosPaneView extends StatelessWidget {
       return Expanded(flex: flex, child: content);
     }
 
+    final nameTitle = summary.isVirtualFeed
+        ? 'Search Listbox (${summary.virtualTitle})'
+        : summary.branchView
+        ? 'Flat Branch View (All Subdir Files)'
+        : summary.maxDepth > 0
+        ? 'Name / Tree (L${summary.maxDepth})'
+        : 'Name';
+
     return Container(
       height: 25,
       decoration: BoxDecoration(
@@ -582,7 +715,13 @@ class MacosPaneView extends StatelessWidget {
       ),
       child: Row(
         children: [
-          headerCell('Name', SortField.name, flex: 5),
+          headerCell(nameTitle, SortField.name, flex: 5),
+          headerCell(
+            'Ext',
+            SortField.extension,
+            width: 56,
+            alignment: Alignment.center,
+          ),
           headerCell(
             'Size',
             SortField.size,
@@ -600,7 +739,66 @@ class MacosPaneView extends StatelessWidget {
     );
   }
 
-  Widget _buildFileList(TcThemePalette p, PaneSummaryModel summary) {
+  Widget _buildRemoteLoadingStrip(TcThemePalette p) {
+    final uri = tab.loadingRemoteUri ?? '';
+    return Container(
+      height: 26,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: p.primaryAccent.withValues(alpha: 0.14),
+        border: Border(bottom: BorderSide(color: p.primaryAccent, width: 1)),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            CupertinoIcons.cloud_download_fill,
+            size: 13,
+            color: p.primaryAccent,
+          ),
+          const SizedBox(width: 7),
+          Expanded(
+            child: Text(
+              'Loading remote directory $uri...',
+              style: TextStyle(
+                color: p.fileImportantText,
+                fontSize: 11,
+                fontFamily: 'Menlo',
+                fontWeight: FontWeight.w600,
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const SizedBox(width: 8),
+          GestureDetector(
+            onTap: () => controller.cancelRemoteLoad(side: side),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: p.dangerColor.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(color: p.dangerColor, width: 1),
+              ),
+              child: Text(
+                '✕ Cancel',
+                style: TextStyle(
+                  color: p.dangerColor,
+                  fontSize: 10,
+                  fontFamily: 'Menlo',
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFileList(
+    TcThemePalette p,
+    PaneSummaryModel summary,
+    ActiveDropHoverState? paneDropHover,
+  ) {
     if (summary.errorMessage != null) {
       return Center(
         child: Padding(
@@ -614,7 +812,7 @@ class MacosPaneView extends StatelessWidget {
       );
     }
 
-    return ListView.builder(
+    final listView = ListView.builder(
       controller: tab.scrollController,
       itemExtent: CommanderController.rowExtent,
       itemCount: summary.totalRows,
@@ -630,34 +828,99 @@ class MacosPaneView extends StatelessWidget {
             ? controller.typeAheadQuery
             : summary.filterQuery;
 
-        return _MacosFileRow(
+        final isFolderTarget =
+            (entry.isDir && !entry.isAppBundle) || entry.isParent;
+        String? rowDropDir;
+        bool rowIsArchive = tab.isInsideArchive;
+        if (isFolderTarget) {
+          if (entry.isParent &&
+              tab.isInsideArchive &&
+              summary.currentPath == tab.archiveMountDir &&
+              tab.archiveFilePath != null) {
+            final host = tab.archiveFilePath!;
+            final slash = host.lastIndexOf('/');
+            rowDropDir = slash <= 0 ? '/' : host.substring(0, slash);
+            rowIsArchive = false;
+          } else {
+            rowDropDir = entry.fullPath;
+          }
+        }
+        final rowZoneId = isFolderTarget
+            ? 'row:${side.name}:${entry.isParent ? "parent" : entry.fullPath}'
+            : null;
+        final rowDropHover =
+            (rowZoneId != null && controller.isZoneDropHovered(rowZoneId))
+            ? controller.activeDropHover
+            : null;
+
+        Widget rowWidget = _MacosFileRow(
           controller: controller,
           side: side,
           palette: p,
           entry: entry,
+          paneMaxDepth: summary.maxDepth,
           index: index,
           isCursor: isCursor,
           isPaneActive: isActive,
           isRenaming: isRenaming,
           highlightQuery: highlightQuery,
-          onTap: () {
-            if (controller.isInlineRenaming && !isRenaming) {
-              controller.commitInlineRename();
-            }
-            controller.setCursor(side, index, ensureVisible: false);
-          },
-          onDoubleTap: () {
-            if (isRenaming) return;
-            controller.setCursor(side, index, ensureVisible: false);
-            controller.activateFocusedEntry();
-          },
-          onSecondaryTapDown: (details) => controller.showRowContextMenu(
+          dropHover: rowDropHover,
+          onTapUp: (details) => controller.handleRowTap(
             side,
             index,
-            details.globalPosition,
+            globalPosition: details.globalPosition,
           ),
         );
+
+        rowWidget = FerroDraggableRow(
+          controller: controller,
+          side: side,
+          rowIndex: index,
+          entry: entry,
+          enabled: !entry.isParent && !isRenaming,
+          child: rowWidget,
+        );
+
+        if (isFolderTarget && rowZoneId != null && rowDropDir != null) {
+          rowWidget = FerroDropZone(
+            controller: controller,
+            zoneId: rowZoneId,
+            side: side,
+            kind: entry.isParent
+                ? DropTargetKind.parentRow
+                : DropTargetKind.folderRow,
+            targetDirPath: rowDropDir,
+            label: entry.isParent ? '.. (Parent)' : entry.relPath,
+            isReadOnlyArchive: rowIsArchive,
+            clipToScrollableViewport: true,
+            child: rowWidget,
+          );
+        }
+
+        return rowWidget;
       },
+    );
+
+    final interactiveList = GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTap: () => controller.handleEmptyAreaClick(side),
+      child: listView,
+    );
+
+    if (paneDropHover == null) {
+      return interactiveList;
+    }
+
+    return Stack(
+      children: [
+        interactiveList,
+        Positioned(
+          top: 6,
+          left: 8,
+          right: 8,
+          child: PaneDropOverlayBanner(hover: paneDropHover, palette: p),
+        ),
+      ],
     );
   }
 
@@ -711,6 +974,10 @@ class MacosPaneView extends StatelessWidget {
         ? '★ Selected: ${formatBytes(summary.selectedBytes)} in ${summary.selectedFiles} file(s), ${summary.selectedDirs} folder(s)'
         : '${summary.totalDirs} folder(s), ${summary.totalFiles} file(s) (${formatBytes(summary.totalBytes)})';
 
+    final rightHint = summary.maxDepth > 0
+        ? 'Tree L${summary.maxDepth} (←/→ Fold)'
+        : 'Drag•Drop | ⌘C/⌘V';
+
     return Container(
       height: 25,
       padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -722,22 +989,61 @@ class MacosPaneView extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Flexible(
-            child: Text(
-              text,
-              style: TextStyle(
-                color: hasSel ? p.selectedText : p.semiHighlightedText,
-                fontSize: 11.5,
-                fontWeight: hasSel ? FontWeight.w700 : FontWeight.w500,
-              ),
-              overflow: TextOverflow.ellipsis,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    text,
+                    style: TextStyle(
+                      color: hasSel ? p.selectedText : p.semiHighlightedText,
+                      fontSize: 11.5,
+                      fontWeight: hasSel ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (hasSel) ...[
+                  const SizedBox(width: 7),
+                  GestureDetector(
+                    onTap: () => controller.selectAll(false, side: side),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5.5,
+                        vertical: 1.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: p.selectedRowBg,
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(
+                          color: p.selectedText.withValues(alpha: 0.6),
+                          width: 1,
+                        ),
+                      ),
+                      child: Text(
+                        '✕ Clear',
+                        style: TextStyle(
+                          color: p.selectedText,
+                          fontSize: 9.5,
+                          fontFamily: 'Menlo',
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
           Text(
-            'F2 / ⇧F6: Rename',
+            rightHint,
             style: TextStyle(
-              color: p.mutedText,
+              color: summary.maxDepth > 0 ? p.primaryAccent : p.mutedText,
               fontSize: 10.5,
               fontFamily: 'Menlo',
+              fontWeight: summary.maxDepth > 0
+                  ? FontWeight.w600
+                  : FontWeight.w400,
             ),
           ),
         ],
@@ -751,41 +1057,51 @@ class _MacosFileRow extends StatelessWidget {
   final PaneSide side;
   final TcThemePalette palette;
   final DirEntryModel entry;
+  final int paneMaxDepth;
   final int index;
   final bool isCursor;
   final bool isPaneActive;
   final bool isRenaming;
   final String highlightQuery;
-  final VoidCallback onTap;
-  final VoidCallback onDoubleTap;
-  final GestureTapDownCallback onSecondaryTapDown;
+  final ActiveDropHoverState? dropHover;
+  final GestureTapUpCallback onTapUp;
 
   const _MacosFileRow({
     required this.controller,
     required this.side,
     required this.palette,
     required this.entry,
+    required this.paneMaxDepth,
     required this.index,
     required this.isCursor,
     required this.isPaneActive,
     required this.isRenaming,
     required this.highlightQuery,
-    required this.onTap,
-    required this.onDoubleTap,
-    required this.onSecondaryTapDown,
+    this.dropHover,
+    required this.onTapUp,
   });
 
   @override
   Widget build(BuildContext context) {
     final activeCur = isCursor && isPaneActive;
+    final isCut = controller.isPathCut(entry.fullPath);
+    final dropAccent = dropHover != null
+        ? resolveDropHoverColor(palette, dropHover!)
+        : null;
 
     Color bgColor;
-    if (isRenaming) {
+    if (dropAccent != null) {
+      bgColor = dropAccent.withValues(alpha: 0.22);
+    } else if (isRenaming) {
       bgColor = palette.selectedRowBg;
+    } else if (activeCur && entry.selected) {
+      bgColor = Color.lerp(palette.rowCursorBg, palette.selectedRowBg, 0.45)!;
     } else if (activeCur) {
       bgColor = palette.rowCursorBg;
     } else if (isCursor && !isPaneActive) {
-      bgColor = palette.cursorInactiveBg.withValues(alpha: 0.45);
+      bgColor = entry.selected
+          ? palette.selectedRowBg
+          : palette.cursorInactiveBg.withValues(alpha: 0.45);
     } else if (entry.selected) {
       bgColor = palette.selectedRowBg;
     } else {
@@ -804,16 +1120,16 @@ class _MacosFileRow extends StatelessWidget {
       entry,
       isActiveCursor: activeCur && !isRenaming,
     );
-    final metaColor = entry.selected
-        ? palette.selectedText.withValues(alpha: 0.85)
-        : palette.mutedText;
+    final dateColor = palette.resolveDateColor(entry);
 
     final iconData = entry.isParent
         ? CupertinoIcons.arrow_up_left_square_fill
         : entry.isAppBundle
         ? CupertinoIcons.app_badge_fill
         : entry.isDir
-        ? CupertinoIcons.folder_fill
+        ? (entry.isExpanded
+              ? CupertinoIcons.folder_open
+              : CupertinoIcons.folder_fill)
         : entry.isArchive
         ? CupertinoIcons.archivebox_fill
         : entry.isDiskImage
@@ -828,154 +1144,160 @@ class _MacosFileRow extends StatelessWidget {
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      onDoubleTap: onDoubleTap,
-      onSecondaryTapDown: onSecondaryTapDown,
-      child: Container(
-        decoration: BoxDecoration(
-          color: bgColor,
-          border: (activeCur || isRenaming)
-              ? Border(
-                  left: BorderSide(
-                    color: isRenaming
-                        ? palette.selectedText
-                        : palette.primaryAccent,
-                    width: 4.0,
-                  ),
-                )
-              : null,
-        ),
-        padding: EdgeInsets.only(
-          left: (activeCur || isRenaming) ? 6.0 : 10,
-          right: 10,
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              flex: 5,
-              child: isRenaming
-                  ? _buildInlineRenameEditor(iconData)
-                  : Row(
-                      children: [
-                        Icon(iconData, size: 15, color: iconColor),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: buildHighlightedNameText(
-                            displayText: entry.isDir
-                                ? entry.name
-                                : entry.stem,
-                            extSuffix: (!entry.isDir && !entry.isParent)
-                                ? entry.ext
-                                : '',
-                            extColor: extColor,
-                            query: entry.isParent ? '' : highlightQuery,
-                            palette: palette,
-                            isActiveCursor: activeCur,
-                            baseStyle: TextStyle(
-                              color: nameColor,
-                              fontSize: 12.5,
-                              fontWeight:
-                                  entry.isDir || entry.selected || activeCur
-                                  ? FontWeight.w500
-                                  : FontWeight.w400,
-                            ),
-                          ),
-                        ),
-                        if (!entry.isParent) ...[
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 5.5,
-                              vertical: 1,
-                            ),
-                            decoration: BoxDecoration(
-                              color: palette.footerBg,
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(
-                                color: palette.dividerColor,
-                                width: 1,
-                              ),
-                            ),
-                            child: Text(
-                              entry.typeBadge,
-                              style: TextStyle(
-                                color: palette.mutedText,
-                                fontSize: 9.5,
-                                fontFamily: 'Menlo',
-                                fontWeight: FontWeight.w400,
-                              ),
-                            ),
-                          ),
-                        ],
-                        if (activeCur && !entry.isParent) ...[
-                          const SizedBox(width: 6),
-                          GestureDetector(
-                            onTap: () => controller.startInlineRename(
-                              side: side,
-                              rowIndex: index,
-                            ),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 1.5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: palette.paneBgEven,
-                                borderRadius: BorderRadius.circular(4),
-                                border: Border.all(
-                                  color: palette.primaryAccent,
-                                  width: 1,
-                                ),
-                              ),
-                              child: Text(
-                                '✎ Rename',
-                                style: TextStyle(
-                                  color: palette.primaryAccent,
-                                  fontSize: 9.5,
-                                  fontFamily: 'Menlo',
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
+      onTapUp: onTapUp,
+      child: Opacity(
+        opacity: isCut ? 0.55 : 1.0,
+        child: Container(
+          decoration: BoxDecoration(
+            color: bgColor,
+            border: dropAccent != null
+                ? Border.all(color: dropAccent, width: 1.4)
+                : (activeCur || isRenaming)
+                ? Border(
+                    left: BorderSide(
+                      color: (isRenaming || entry.selected)
+                          ? palette.selectedText
+                          : palette.primaryAccent,
+                      width: 4.0,
                     ),
-            ),
-            SizedBox(
-              width: 88,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: Text(
-                  entry.displaySize,
-                  textAlign: TextAlign.right,
-                  style: TextStyle(
-                    color: sizeColor,
-                    fontSize: 11.5,
-                    fontFamily: 'Menlo',
-                    fontWeight: FontWeight.w400,
+                  )
+                : null,
+          ),
+          padding: EdgeInsets.only(
+            left: (activeCur || isRenaming) && dropAccent == null ? 6.0 : 10,
+            right: 10,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                flex: 5,
+                child: isRenaming
+                    ? _buildInlineRenameEditor(iconData)
+                    : Row(
+                        children: [
+                          TreeRowHierarchyPrefix(
+                            entry: entry,
+                            paneMaxDepth: paneMaxDepth,
+                            palette: palette,
+                            onToggleExpand: () => controller
+                                .toggleFolderExpandAtRow(
+                                  side: side,
+                                  rowIndex: index,
+                                ),
+                          ),
+                          if (entry.selected && !entry.isParent)
+                            SelectionCheckBadge(palette: palette),
+                          Icon(iconData, size: 15, color: iconColor),
+                          const SizedBox(width: 7),
+                          Flexible(
+                            child: buildHighlightedNameText(
+                              displayText: entry.isDir
+                                  ? entry.name
+                                  : entry.stem,
+                              extSuffix: (!entry.isDir && !entry.isParent)
+                                  ? entry.ext
+                                  : '',
+                              extColor: extColor,
+                              query: entry.isParent ? '' : highlightQuery,
+                              palette: palette,
+                              isActiveCursor: activeCur,
+                              baseStyle: TextStyle(
+                                color: nameColor,
+                                fontSize: 12.5,
+                                fontWeight:
+                                    entry.isDir || entry.selected || activeCur
+                                    ? FontWeight.w600
+                                    : FontWeight.w400,
+                              ),
+                            ),
+                          ),
+                          SemanticEntryBadges(
+                            entry: entry,
+                            isCut: isCut,
+                            palette: palette,
+                          ),
+                          if (dropHover != null)
+                            RowDropTargetBadge(
+                              hover: dropHover!,
+                              palette: palette,
+                            ),
+                          if (activeCur &&
+                              !entry.isParent &&
+                              dropHover == null) ...[
+                            const SizedBox(width: 6),
+                            GestureDetector(
+                              onTap: () => controller.startInlineRename(
+                                side: side,
+                                rowIndex: index,
+                              ),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 1.5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: palette.paneBgEven,
+                                  borderRadius: BorderRadius.circular(4),
+                                  border: Border.all(
+                                    color: palette.secondaryAccent,
+                                    width: 1,
+                                  ),
+                                ),
+                                child: Text(
+                                  '✎ Rename',
+                                  style: TextStyle(
+                                    color: palette.secondaryAccent,
+                                    fontSize: 9.5,
+                                    fontFamily: 'Menlo',
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+              ),
+              SizedBox(
+                width: 88,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Text(
+                    entry.displaySize,
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                      color: sizeColor,
+                      fontSize: 11.5,
+                      fontFamily: 'Menlo',
+                      fontWeight: entry.size >= 10 * 1024 * 1024
+                          ? FontWeight.w700
+                          : FontWeight.w400,
+                    ),
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-            ),
-            SizedBox(
-              width: 132,
-              child: Padding(
-                padding: const EdgeInsets.only(left: 8),
-                child: Text(
-                  entry.displayDate,
-                  textAlign: TextAlign.right,
-                  style: TextStyle(
-                    color: metaColor,
-                    fontSize: 11,
-                    fontFamily: 'Menlo',
+              SizedBox(
+                width: 132,
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 8),
+                  child: Text(
+                    entry.displayDate,
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                      color: dateColor,
+                      fontSize: 11,
+                      fontFamily: 'Menlo',
+                      fontWeight: entry.isModifiedToday
+                          ? FontWeight.w600
+                          : FontWeight.w400,
+                    ),
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

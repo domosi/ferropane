@@ -1,9 +1,12 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../core/models.dart';
 import '../../core/theme_palette.dart';
 import '../../state/commander_controller.dart';
 import '../../state/keyboard_handler.dart';
+import '../common/command_prompt_bar.dart';
+import '../common/drag_drop_widgets.dart';
+import '../common/file_ops_modals.dart';
+import '../common/grouped_quick_toolbar.dart';
 import '../common/open_with_overlays.dart';
 import '../common/toolbar_dropdown.dart';
 import 'material_dialogs.dart';
@@ -22,24 +25,33 @@ class MaterialCommanderShell extends StatelessWidget {
         listenable: controller,
         builder: (context, _) {
           final p = controller.palette;
-          return Scaffold(
-            backgroundColor: p.windowBg,
-            appBar: _buildMaterialAppBar(context, p),
-            body: Stack(
-              children: [
-                Column(
+          return Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Scaffold(
+                backgroundColor: p.windowBg,
+                appBar: _buildMaterialAppBar(context, p),
+                body: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Expanded(child: _buildDualPanes(context, p)),
-                    _buildActivePathPromptBar(context, p),
+                    BackgroundTransferBar(controller: controller),
+                    CommandPromptBar(controller: controller),
                     _buildBottomActionBar(context, p),
                     _buildStatusBar(context, p),
                   ],
                 ),
-                FileRowContextMenuOverlay(controller: controller),
-                MaterialDialogOverlay(controller: controller),
-              ],
-            ),
+              ),
+              Material(
+                type: MaterialType.transparency,
+                child: FileRowContextMenuOverlay(controller: controller),
+              ),
+              Material(
+                type: MaterialType.transparency,
+                child: MaterialDialogOverlay(controller: controller),
+              ),
+              FallbackDragGhostOverlay(controller: controller),
+            ],
           );
         },
       ),
@@ -51,7 +63,7 @@ class MaterialCommanderShell extends StatelessWidget {
     TcThemePalette p,
   ) {
     return AppBar(
-      toolbarHeight: 48,
+      toolbarHeight: 46,
       backgroundColor: p.toolbarBg,
       surfaceTintColor: Colors.transparent,
       titleSpacing: 10,
@@ -62,19 +74,19 @@ class MaterialCommanderShell extends StatelessWidget {
           Text(
             'FerroPane',
             style: TextStyle(
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w800,
               fontSize: 15,
-              color: p.fileImportantText,
+              color: p.primaryAccent,
             ),
           ),
           const SizedBox(width: 6),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
             decoration: BoxDecoration(
-              color: p.primaryAccent.withValues(alpha: 0.18),
+              color: p.secondaryAccent.withValues(alpha: 0.18),
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
-                color: p.primaryAccent.withValues(alpha: 0.5),
+                color: p.secondaryAccent.withValues(alpha: 0.5),
                 width: 1,
               ),
             ),
@@ -83,140 +95,13 @@ class MaterialCommanderShell extends StatelessWidget {
               style: TextStyle(
                 fontSize: 10,
                 fontWeight: FontWeight.w800,
-                color: p.primaryAccent,
+                color: p.secondaryAccent,
               ),
             ),
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  ActionChip(
-                    avatar: Icon(
-                      Icons.home_rounded,
-                      size: 15,
-                      color: p.primaryAccent,
-                    ),
-                    label: const Text('Home', style: TextStyle(fontSize: 11.5)),
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => controller.navigateToPath(
-                      Platform.environment['HOME'] ?? '/Users',
-                    ),
-                  ),
-                  const SizedBox(width: 5),
-                  ActionChip(
-                    avatar: Icon(
-                      Icons.star_rounded,
-                      size: 15,
-                      color: p.selectedText,
-                    ),
-                    label: const Text(
-                      'Favorites',
-                      style: TextStyle(fontSize: 11.5),
-                    ),
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => controller.openFavoritesHotlist(),
-                  ),
-                  const SizedBox(width: 5),
-                  FilterChip(
-                    selected: controller.showHidden,
-                    label: const Text(
-                      'Dotfiles',
-                      style: TextStyle(fontSize: 11.5),
-                    ),
-                    visualDensity: VisualDensity.compact,
-                    onSelected: (_) => controller.toggleHiddenFiles(),
-                  ),
-                  const SizedBox(width: 5),
-                  ActionChip(
-                    avatar: Icon(
-                      Icons.search_rounded,
-                      size: 15,
-                      color: p.primaryAccent,
-                    ),
-                    label: const Text(
-                      'Search',
-                      style: TextStyle(fontSize: 11.5),
-                    ),
-                    visualDensity: VisualDensity.compact,
-                    onPressed: controller.openFileSearch,
-                  ),
-                  const SizedBox(width: 5),
-                  FilterChip(
-                    selected: controller.filterBarVisible,
-                    avatar: Icon(
-                      Icons.filter_alt_outlined,
-                      size: 14,
-                      color: p.primaryAccent,
-                    ),
-                    label: const Text(
-                      'Filter',
-                      style: TextStyle(fontSize: 11.5),
-                    ),
-                    visualDensity: VisualDensity.compact,
-                    onSelected: (_) => controller.toggleQuickFilterBar(),
-                  ),
-                  const SizedBox(width: 5),
-                  ActionChip(
-                    avatar: Icon(
-                      Icons.sync_alt_rounded,
-                      size: 14,
-                      color: p.primaryAccent,
-                    ),
-                    label: const Text(
-                      'Sync (=)',
-                      style: TextStyle(fontSize: 11.5),
-                    ),
-                    visualDensity: VisualDensity.compact,
-                    onPressed: controller.syncOtherPaneToActive,
-                  ),
-                  const SizedBox(width: 5),
-                  ActionChip(
-                    avatar: Icon(
-                      Icons.compare_arrows_rounded,
-                      size: 15,
-                      color: p.primaryAccent,
-                    ),
-                    label: const Text(
-                      'Compare',
-                      style: TextStyle(fontSize: 11.5),
-                    ),
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => controller.openDeepCompare(),
-                  ),
-                  const SizedBox(width: 5),
-                  ActionChip(
-                    avatar: Icon(
-                      Icons.preview_rounded,
-                      size: 14,
-                      color: p.primaryAccent,
-                    ),
-                    label: const Text(
-                      'QuickLook',
-                      style: TextStyle(fontSize: 11.5),
-                    ),
-                    visualDensity: VisualDensity.compact,
-                    onPressed: controller.triggerQuickLook,
-                  ),
-                  const SizedBox(width: 5),
-                  ActionChip(
-                    avatar: Icon(
-                      Icons.terminal_rounded,
-                      size: 14,
-                      color: p.primaryAccent,
-                    ),
-                    label: const Text(
-                      'Terminal',
-                      style: TextStyle(fontSize: 11.5),
-                    ),
-                    visualDensity: VisualDensity.compact,
-                    onPressed: controller.openTerminalInActivePane,
-                  ),
-                ],
-              ),
-            ),
+            child: GroupedQuickToolbar(controller: controller),
           ),
         ],
       ),
@@ -237,7 +122,7 @@ class MaterialCommanderShell extends StatelessWidget {
           prefixLabel: 'Theme',
           selectedValue: controller.themeId,
           palette: p,
-          menuWidth: 185,
+          menuWidth: 195,
           items: [
             for (final t in TcThemeId.values)
               ToolbarDropdownItem<TcThemeId>(
@@ -308,7 +193,7 @@ class MaterialCommanderShell extends StatelessWidget {
                       width: 4,
                       height: 48,
                       decoration: BoxDecoration(
-                        color: p.primaryAccent.withValues(alpha: 0.6),
+                        color: p.primaryAccent.withValues(alpha: 0.65),
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -329,72 +214,30 @@ class MaterialCommanderShell extends StatelessWidget {
     );
   }
 
-  Widget _buildActivePathPromptBar(BuildContext context, TcThemePalette p) {
-    final activePath = controller.activeTab.summary.currentPath;
-    final focusedName = controller.focusedEntry?.name ?? '';
-
-    return InkWell(
-      onTap: controller.openGotoPathDialog,
-      child: Container(
-        height: 27,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(
-          color: p.headerBg,
-          border: Border(top: BorderSide(color: p.dividerColor, width: 1)),
-        ),
-        child: Row(
-          children: [
-            Text(
-              '$activePath >',
-              style: TextStyle(
-                fontFamily: 'Menlo',
-                fontSize: 11.5,
-                fontWeight: FontWeight.w500,
-                color: p.primaryAccent,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                focusedName.isNotEmpty && focusedName != '..'
-                    ? focusedName
-                    : '(Click or press ⌘G to jump to any path)',
-                style: TextStyle(
-                  fontFamily: 'Menlo',
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w400,
-                  color: focusedName.isNotEmpty && focusedName != '..'
-                      ? p.fileImportantText
-                      : p.mutedText,
-                ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildBottomActionBar(BuildContext context, TcThemePalette p) {
     Widget m3KeyButton(
       IconData icon,
       String keyBadge,
       String label,
+      Color accent,
       VoidCallback onTap,
     ) {
       return Expanded(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
-          child: FilledButton.tonalIcon(
-            style: FilledButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 3.5, vertical: 5),
+          child: OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
               backgroundColor: p.headerBg,
               foregroundColor: p.fileImportantText,
+              side: BorderSide(
+                color: accent.withValues(alpha: p.isLight ? 0.35 : 0.45),
+                width: 1,
+              ),
               visualDensity: VisualDensity.compact,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             ),
             onPressed: onTap,
-            icon: Icon(icon, size: 15, color: p.primaryAccent),
+            icon: Icon(icon, size: 15, color: accent),
             label: RichText(
               overflow: TextOverflow.ellipsis,
               text: TextSpan(
@@ -403,15 +246,15 @@ class MaterialCommanderShell extends StatelessWidget {
                   TextSpan(
                     text: '$keyBadge ',
                     style: TextStyle(
-                      color: p.primaryAccent,
-                      fontWeight: FontWeight.w600,
+                      color: accent,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                   TextSpan(
                     text: label,
                     style: TextStyle(
                       color: p.fileImportantText,
-                      fontWeight: FontWeight.w500,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],
@@ -435,42 +278,49 @@ class MaterialCommanderShell extends StatelessWidget {
             Icons.edit_rounded,
             'F2',
             'Rename',
+            p.secondaryAccent,
             controller.startInlineRename,
           ),
           m3KeyButton(
             Icons.visibility_outlined,
             'F3',
             'View (mmap)',
+            p.dirText,
             controller.openLister,
           ),
           m3KeyButton(
             Icons.open_in_new_rounded,
             'F4',
-            'Open With ▾',
-            () => controller.triggerSmartF4(forcePicker: true),
+            'Edit ▾',
+            p.execText,
+            () => controller.triggerSmartF4(forcePicker: false),
           ),
           m3KeyButton(
             Icons.copy_all_rounded,
             'F5',
             'Copy (APFS)',
+            p.primaryAccent,
             controller.openCopyDialog,
           ),
           m3KeyButton(
             Icons.drive_file_move_outline,
             'F6',
             'Move',
+            p.archiveText,
             controller.openMoveDialog,
           ),
           m3KeyButton(
             Icons.create_new_folder_outlined,
             'F7',
             'MkDir',
+            p.codeText,
             controller.openMkdirDialog,
           ),
           m3KeyButton(
             Icons.delete_outline_rounded,
             'F8',
             'Trash',
+            p.dangerColor,
             () => controller.openDeleteDialog(useTrash: true),
           ),
         ],

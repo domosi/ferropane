@@ -356,8 +356,8 @@ class FileSearchModal extends StatelessWidget {
               ),
               child: Text(
                 controller.searchRecursive
-                    ? '✓ Include Subfolders: ON'
-                    : 'Current Folder Only',
+                    ? '✓ Subfolders'
+                    : 'Current Dir',
                 style: TextStyle(
                   color: controller.searchRecursive
                       ? p.primaryAccent
@@ -369,6 +369,124 @@ class FileSearchModal extends StatelessWidget {
               ),
             ),
           ),
+          const SizedBox(width: 6),
+          GestureDetector(
+            onTap: controller.toggleSearchCaseSensitive,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: controller.searchCaseSensitive
+                    ? p.selectedText.withValues(alpha: 0.2)
+                    : p.paneBgOdd,
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(
+                  color: controller.searchCaseSensitive
+                      ? p.selectedText
+                      : p.dividerColor,
+                  width: 1,
+                ),
+              ),
+              child: Text(
+                'Aa Case',
+                style: TextStyle(
+                  color: controller.searchCaseSensitive
+                      ? p.selectedText
+                      : p.mutedText,
+                  fontSize: 11,
+                  fontFamily: 'Menlo',
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          GestureDetector(
+            onTap: controller.toggleSearchRegex,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: controller.searchUseRegex
+                    ? p.secondaryAccent.withValues(alpha: 0.2)
+                    : p.paneBgOdd,
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(
+                  color: controller.searchUseRegex
+                      ? p.secondaryAccent
+                      : p.dividerColor,
+                  width: 1,
+                ),
+              ),
+              child: Text(
+                '.* Regex',
+                style: TextStyle(
+                  color: controller.searchUseRegex
+                      ? p.secondaryAccent
+                      : p.mutedText,
+                  fontSize: 11,
+                  fontFamily: 'Menlo',
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          GestureDetector(
+            onTap: () => controller.setSearchMinSize(
+              controller.searchMinSizeBytes == 0 ? 1024 * 1024 : 0,
+            ),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: controller.searchMinSizeBytes > 0
+                    ? p.archiveText.withValues(alpha: 0.2)
+                    : p.paneBgOdd,
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(
+                  color: controller.searchMinSizeBytes > 0
+                      ? p.archiveText
+                      : p.dividerColor,
+                  width: 1,
+                ),
+              ),
+              child: Text(
+                '>1MB',
+                style: TextStyle(
+                  color: controller.searchMinSizeBytes > 0
+                      ? p.archiveText
+                      : p.mutedText,
+                  fontSize: 11,
+                  fontFamily: 'Menlo',
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+          if ((res?.items.isNotEmpty ?? false)) ...[
+            const SizedBox(width: 8),
+            GestureDetector(
+              onTap: controller.feedSearchToListbox,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: p.execText.withValues(alpha: 0.22),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: p.execText, width: 1.2),
+                ),
+                child: Text(
+                  '📋 Feed to Listbox (⌘↵)',
+                  style: TextStyle(
+                    color: p.execText,
+                    fontSize: 11,
+                    fontFamily: 'Menlo',
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+          ],
           const SizedBox(width: 8),
           GestureDetector(
             onTap: controller.closeDialog,
@@ -678,16 +796,19 @@ class FileSearchModal extends StatelessWidget {
         border: Border(top: BorderSide(color: p.dividerColor, width: 1)),
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            '[↑/↓] Navigate • [Enter] Go to File & Highlight • [F3] View in Lister • [Esc] Close',
-            style: TextStyle(
-              color: p.mutedText,
-              fontSize: 10.5,
-              fontFamily: 'Menlo',
+          Expanded(
+            child: Text(
+              '[↑/↓] Navigate • [Enter] Go to File • [⌘Enter] Feed to Listbox • [F3] Lister • [Esc] Close',
+              style: TextStyle(
+                color: p.mutedText,
+                fontSize: 10.5,
+                fontFamily: 'Menlo',
+              ),
+              overflow: TextOverflow.ellipsis,
             ),
           ),
+          const SizedBox(width: 10),
           Text(
             '$matchCount result(s) ($scannedCount items scanned in Rust)',
             style: TextStyle(

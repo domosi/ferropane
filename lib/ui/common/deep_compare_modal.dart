@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/cupertino.dart';
 import '../../core/models.dart';
 import '../../core/theme_palette.dart';
 import '../../state/commander_controller.dart';
@@ -17,8 +17,8 @@ class DeepCompareModal extends StatelessWidget {
     final items = controller.filteredCompareItems;
 
     return Container(
-      width: 1040,
-      height: 660,
+      width: 1080,
+      height: 670,
       decoration: BoxDecoration(
         color: p.toolbarBg,
         borderRadius: BorderRadius.circular(14),
@@ -73,7 +73,7 @@ class DeepCompareModal extends StatelessWidget {
 
   Widget _buildHeader(TcThemePalette p, DirCompareResultModel res) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
       decoration: BoxDecoration(
         color: p.headerBg,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(13)),
@@ -107,12 +107,68 @@ class DeepCompareModal extends StatelessWidget {
               ],
             ),
           ),
+          SizedBox(
+            width: 175,
+            child: CupertinoTextField(
+              controller: controller.compareMaskController,
+              placeholder: 'Mask: *.rs; -*.log',
+              placeholderStyle: TextStyle(
+                color: p.mutedText,
+                fontSize: 11,
+                fontFamily: 'Menlo',
+              ),
+              style: TextStyle(
+                color: p.fileImportantText,
+                fontSize: 11.5,
+                fontFamily: 'Menlo',
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              decoration: BoxDecoration(
+                color: p.paneBgEven,
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: p.dividerColor, width: 1),
+              ),
+              onSubmitted: (_) => controller.openDeepCompare(),
+            ),
+          ),
+          const SizedBox(width: 7),
+          GestureDetector(
+            onTap: controller.toggleCompareAsymmetric,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+              decoration: BoxDecoration(
+                color: controller.compareAsymmetric
+                    ? p.dangerColor.withValues(alpha: 0.18)
+                    : p.paneBgEven,
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(
+                  color: controller.compareAsymmetric
+                      ? p.dangerColor
+                      : p.dividerColor,
+                  width: 1.2,
+                ),
+              ),
+              child: Text(
+                controller.compareAsymmetric
+                    ? '✓ Asymmetric'
+                    : 'Asymmetric: OFF',
+                style: TextStyle(
+                  color: controller.compareAsymmetric
+                      ? p.dangerColor
+                      : p.semiHighlightedText,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 7),
           GestureDetector(
             onTap: () => controller.openDeepCompare(
               byContent: !controller.deepCompareByContent,
             ),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
               decoration: BoxDecoration(
                 color: controller.deepCompareByContent
                     ? p.primaryAccent.withValues(alpha: 0.2)
@@ -127,23 +183,23 @@ class DeepCompareModal extends StatelessWidget {
               ),
               child: Text(
                 controller.deepCompareByContent
-                    ? '✓ Byte Content Check: ON'
-                    : 'Byte Content Check: OFF (Size+Time)',
+                    ? '✓ Byte Content'
+                    : 'Size+Time Only',
                 style: TextStyle(
                   color: controller.deepCompareByContent
                       ? p.primaryAccent
                       : p.semiHighlightedText,
-                  fontSize: 11.5,
+                  fontSize: 11,
                   fontWeight: FontWeight.w700,
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 7),
           GestureDetector(
             onTap: () => controller.openDeepCompare(),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
               decoration: BoxDecoration(
                 color: p.paneBgEven,
                 borderRadius: BorderRadius.circular(6),
@@ -153,17 +209,17 @@ class DeepCompareModal extends StatelessWidget {
                 '↻ Rescan',
                 style: TextStyle(
                   color: p.fileImportantText,
-                  fontSize: 11.5,
+                  fontSize: 11,
                   fontWeight: FontWeight.w600,
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 7),
           GestureDetector(
             onTap: controller.closeDialog,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
               decoration: BoxDecoration(
                 color: p.dangerColor,
                 borderRadius: BorderRadius.circular(6),
@@ -172,7 +228,7 @@ class DeepCompareModal extends StatelessWidget {
                 'Close (Esc)',
                 style: TextStyle(
                   color: Color(0xFFFFFFFF),
-                  fontSize: 11.5,
+                  fontSize: 11,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -276,7 +332,27 @@ class DeepCompareModal extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
+          GestureDetector(
+            onTap: controller.executeSynchronizePlan,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: p.secondaryAccent.withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: p.secondaryAccent, width: 1.2),
+              ),
+              child: Text(
+                '⚡ Execute Plan',
+                style: TextStyle(
+                  color: p.secondaryAccent,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
           GestureDetector(
             onTap: () => controller.syncAllCompare(leftToRight: true),
             child: Container(
@@ -343,7 +419,7 @@ class DeepCompareModal extends StatelessWidget {
             ),
           ),
           SizedBox(
-            width: 85,
+            width: 82,
             child: Text(
               'Left Size',
               textAlign: TextAlign.right,
@@ -355,9 +431,9 @@ class DeepCompareModal extends StatelessWidget {
             ),
           ),
           SizedBox(
-            width: 120,
+            width: 170,
             child: Text(
-              'Status / Sync',
+              'Plan (Click to Cycle) / Diff',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: p.primaryAccent,
@@ -367,16 +443,14 @@ class DeepCompareModal extends StatelessWidget {
             ),
           ),
           SizedBox(
-            width: 85,
+            width: 82,
             child: Text(
               'Right Size',
-              style: TextAlign.left == TextAlign.left
-                  ? TextStyle(
-                      color: p.semiHighlightedText,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                    )
-                  : const TextStyle(),
+              style: TextStyle(
+                color: p.semiHighlightedText,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
           Expanded(
@@ -399,117 +473,59 @@ class DeepCompareModal extends StatelessWidget {
     final bg = idx.isEven ? p.paneBgEven : p.paneBgOdd;
     final hasLeft = item.status != 'only_right';
     final hasRight = item.status != 'only_left';
+    final action = controller.effectiveCompareAction(item);
 
     Color statusColor;
-    String statusBadge;
-    switch (item.status) {
-      case 'only_left':
-        statusColor = p.execText;
-        statusBadge = 'Copy →';
-        break;
-      case 'only_right':
-        statusColor = p.primaryAccent;
-        statusBadge = '← Copy';
-        break;
-      case 'different':
-        statusColor = p.selectedText;
-        statusBadge = item.newerSide == 'left'
-            ? '≠ (L newer)'
-            : item.newerSide == 'right'
-            ? '≠ (R newer)'
-            : '≠ Diff';
-        break;
-      default:
-        statusColor = p.mutedText;
-        statusBadge = '= Equal';
+    String actionBadge;
+    if (item.status == 'identical') {
+      statusColor = p.mutedText;
+      actionBadge = '= Equal';
+    } else if (action == 'l2r') {
+      statusColor = item.status == 'different' ? p.selectedText : p.execText;
+      actionBadge = item.status == 'different' ? '≠ Copy →' : 'Copy →';
+    } else if (action == 'r2l') {
+      statusColor = p.primaryAccent;
+      actionBadge = item.status == 'different' ? '≠ ← Copy' : '← Copy';
+    } else if (action == 'delete_right') {
+      statusColor = p.dangerColor;
+      actionBadge = '🗑 Del R';
+    } else {
+      statusColor = p.mutedText;
+      actionBadge = '✗ Skip';
     }
 
     final displayName = item.isDir ? '[${item.relPath}]' : item.relPath;
+    final canDiff = !item.isDir && item.status == 'different';
 
-    return Container(
-      color: bg,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      child: Row(
-        children: [
-          Expanded(
-            flex: 5,
-            child: Text(
-              hasLeft ? displayName : '—',
-              style: TextStyle(
-                color: hasLeft ? statusColor : p.mutedText,
-                fontSize: 12,
-                fontFamily: 'Menlo',
-                fontWeight: item.status != 'identical'
-                    ? FontWeight.w700
-                    : FontWeight.w400,
-              ),
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          SizedBox(
-            width: 85,
-            child: Text(
-              hasLeft
-                  ? (item.isDir ? '<DIR>' : formatBytes(item.leftSize))
-                  : '',
-              textAlign: TextAlign.right,
-              style: TextStyle(
-                color: p.semiHighlightedText,
-                fontSize: 11.5,
-                fontFamily: 'Menlo',
-              ),
-            ),
-          ),
-          SizedBox(
-            width: 120,
-            child: Center(
-              child: GestureDetector(
-                onTap: item.status == 'identical'
-                    ? null
-                    : () {
-                        final copyLeftToRight =
-                            item.status == 'only_left' ||
-                            (item.status == 'different' &&
-                                item.newerSide != 'right');
-                        controller.syncCompareSingleItem(
-                          item,
-                          leftToRight: copyLeftToRight,
-                        );
-                      },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: statusColor.withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(
-                      color: statusColor.withValues(alpha: 0.6),
-                      width: 1,
-                    ),
-                  ),
-                  child: Text(
-                    statusBadge,
-                    style: TextStyle(
-                      color: statusColor,
-                      fontSize: 10.5,
-                      fontFamily: 'Menlo',
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          SizedBox(
-            width: 85,
-            child: Padding(
-              padding: const EdgeInsets.only(left: 8),
+    return GestureDetector(
+      onDoubleTap: canDiff ? () => controller.openDiffForCompareItem(item) : null,
+      child: Container(
+        color: bg,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        child: Row(
+          children: [
+            Expanded(
+              flex: 5,
               child: Text(
-                hasRight
-                    ? (item.isDir ? '<DIR>' : formatBytes(item.rightSize))
+                hasLeft ? displayName : '—',
+                style: TextStyle(
+                  color: hasLeft ? statusColor : p.mutedText,
+                  fontSize: 12,
+                  fontFamily: 'Menlo',
+                  fontWeight: item.status != 'identical'
+                      ? FontWeight.w700
+                      : FontWeight.w400,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            SizedBox(
+              width: 82,
+              child: Text(
+                hasLeft
+                    ? (item.isDir ? '<DIR>' : formatBytes(item.leftSize))
                     : '',
+                textAlign: TextAlign.right,
                 style: TextStyle(
                   color: p.semiHighlightedText,
                   fontSize: 11.5,
@@ -517,23 +533,104 @@ class DeepCompareModal extends StatelessWidget {
                 ),
               ),
             ),
-          ),
-          Expanded(
-            flex: 5,
-            child: Text(
-              hasRight ? displayName : '—',
-              style: TextStyle(
-                color: hasRight ? statusColor : p.mutedText,
-                fontSize: 12,
-                fontFamily: 'Menlo',
-                fontWeight: item.status != 'identical'
-                    ? FontWeight.w700
-                    : FontWeight.w400,
+            SizedBox(
+              width: 170,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  GestureDetector(
+                    onTap: item.status == 'identical'
+                        ? null
+                        : () => controller.cycleCompareItemAction(item),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: statusColor.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(
+                          color: statusColor.withValues(alpha: 0.65),
+                          width: 1,
+                        ),
+                      ),
+                      child: Text(
+                        actionBadge,
+                        style: TextStyle(
+                          color: statusColor,
+                          fontSize: 10.5,
+                          fontFamily: 'Menlo',
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (canDiff) ...[
+                    const SizedBox(width: 5),
+                    GestureDetector(
+                      onTap: () => controller.openDiffForCompareItem(item),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: p.secondaryAccent.withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(
+                            color: p.secondaryAccent,
+                            width: 1,
+                          ),
+                        ),
+                        child: Text(
+                          'Diff',
+                          style: TextStyle(
+                            color: p.secondaryAccent,
+                            fontSize: 10,
+                            fontFamily: 'Menlo',
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
-              overflow: TextOverflow.ellipsis,
             ),
-          ),
-        ],
+            SizedBox(
+              width: 82,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: Text(
+                  hasRight
+                      ? (item.isDir ? '<DIR>' : formatBytes(item.rightSize))
+                      : '',
+                  style: TextStyle(
+                    color: p.semiHighlightedText,
+                    fontSize: 11.5,
+                    fontFamily: 'Menlo',
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              flex: 5,
+              child: Text(
+                hasRight ? displayName : '—',
+                style: TextStyle(
+                  color: hasRight ? statusColor : p.mutedText,
+                  fontSize: 12,
+                  fontFamily: 'Menlo',
+                  fontWeight: item.status != 'identical'
+                      ? FontWeight.w700
+                      : FontWeight.w400,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -544,6 +641,7 @@ class DeepCompareModal extends StatelessWidget {
         res.differentCount +
         res.onlyRightCount +
         res.identicalCount;
+    final truncNote = res.truncated ? ' (capped at 250k/side)' : '';
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
@@ -551,20 +649,14 @@ class DeepCompareModal extends StatelessWidget {
         borderRadius: const BorderRadius.vertical(bottom: Radius.circular(13)),
         border: Border(top: BorderSide(color: p.dividerColor, width: 1)),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              'Showing $shown of $total compared entries  •  Click any middle badge (Copy → / ← Copy / ≠) to sync an individual item',
-              style: TextStyle(
-                color: p.mutedText,
-                fontSize: 11,
-                fontFamily: 'Menlo',
-              ),
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
+      child: Text(
+        'Showing $shown of $total entries$truncNote  •  Click badge to cycle (Copy → / ← Copy / Del R / Skip)  •  Click "Diff" or double-click ≠ row to compare lines',
+        style: TextStyle(
+          color: p.mutedText,
+          fontSize: 11,
+          fontFamily: 'Menlo',
+        ),
+        overflow: TextOverflow.ellipsis,
       ),
     );
   }

@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'models.dart';
 
 enum TcThemeId {
-  cyberDark('cyber_dark', 'Dark', Color(0xFF38BDF8), Brightness.dark),
-  solarDay('solar_day', 'Day', Color(0xFFF59E0B), Brightness.light),
-  classicTc('classic_tc', 'TC Blue', Color(0xFF00E5FF), Brightness.dark),
+  cyberDark('cyber_dark', 'Cyber Dark', Color(0xFF38BDF8), Brightness.dark),
+  tokyoNight('tokyo_night', 'Tokyo Night', Color(0xFF7AA2F7), Brightness.dark),
+  catppuccin('catppuccin', 'Catppuccin', Color(0xFFCBA6F7), Brightness.dark),
   dracula('dracula', 'Dracula', Color(0xFFFF79C6), Brightness.dark),
-  emerald('emerald', 'Emerald', Color(0xFF10B981), Brightness.dark);
+  emerald('emerald', 'Emerald', Color(0xFF10B981), Brightness.dark),
+  classicTc('classic_tc', 'TC Blue', Color(0xFF00E5FF), Brightness.dark),
+  solarDay('solar_day', 'Solar Day', Color(0xFF2563EB), Brightness.light);
 
   final String key;
   final String shortLabel;
@@ -46,7 +48,7 @@ class TcThemePalette {
   final Color selectedRowBg;
   final Color selectedText;
 
-  // Semantic Hierarchy: Important (Highlighted)
+  // Semantic Chromatic Palette (Plan A)
   final Color primaryAccent;
   final Color secondaryAccent;
   final Color dirText;
@@ -55,14 +57,15 @@ class TcThemePalette {
   final Color execText;
   final Color archiveText;
   final Color codeText;
+  final Color systemsCodeText;
   final Color mediaText;
 
-  // Semantic Hierarchy: Semi-Highlighted (Medium importance: Ext, Size, Breadcrumbs, Active Tabs)
+  // Medium-importance (Sizes, Breadcrumbs, Active Tabs)
   final Color semiHighlightedText;
   final Color largeSizeText;
   final Color extBadgeText;
 
-  // Semantic Hierarchy: Low-Importance / Muted (Dates, Permissions, Hidden dotfiles, Inactive labels)
+  // Low-importance / Muted & Danger
   final Color mutedText;
   final Color hiddenFileText;
   final Color dangerColor;
@@ -93,6 +96,7 @@ class TcThemePalette {
     required this.execText,
     required this.archiveText,
     required this.codeText,
+    required this.systemsCodeText,
     required this.mediaText,
     required this.semiHighlightedText,
     required this.largeSizeText,
@@ -104,13 +108,17 @@ class TcThemePalette {
 
   bool get isLight => brightness == Brightness.light;
 
-  /// Soft, readable row highlight tint for the active cursor row (Design B: soft surface tint + 4px left accent bar)
+  /// Soft, readable row highlight tint for the active cursor row
   Color get rowCursorBg {
     switch (id) {
       case TcThemeId.solarDay:
-        return const Color(0xFFE0ECFF);
+        return const Color(0xFFDBEAFE);
       case TcThemeId.cyberDark:
         return const Color(0xFF17263C);
+      case TcThemeId.tokyoNight:
+        return const Color(0xFF283457);
+      case TcThemeId.catppuccin:
+        return const Color(0xFF332E4D);
       case TcThemeId.classicTc:
         return const Color(0xFF002D6B);
       case TcThemeId.dracula:
@@ -142,20 +150,95 @@ class TcThemePalette {
           selectedRowBg: Color(0xFF3B2F0B),
           selectedText: Color(0xFFFACC15),
           primaryAccent: Color(0xFF38BDF8),
-          secondaryAccent: Color(0xFF818CF8),
+          secondaryAccent: Color(0xFFA78BFA),
           dirText: Color(0xFF7DD3FC),
           dirIcon: Color(0xFF38BDF8),
           fileImportantText: Color(0xFFF8FAFC),
           execText: Color(0xFF4ADE80),
-          archiveText: Color(0xFFFB923C),
+          archiveText: Color(0xFFF59E0B),
           codeText: Color(0xFF2DD4BF),
+          systemsCodeText: Color(0xFFFB923C),
           mediaText: Color(0xFFF472B6),
           semiHighlightedText: Color(0xFFCBD5E1),
           largeSizeText: Color(0xFFFBBF24),
           extBadgeText: Color(0xFF93C5FD),
           mutedText: Color(0xFF64748B),
-          hiddenFileText: Color(0xFF475569),
-          dangerColor: Color(0xFFEF4444),
+          hiddenFileText: Color(0xFF52637A),
+          dangerColor: Color(0xFFF87171),
+        );
+
+      case TcThemeId.tokyoNight:
+        return const TcThemePalette(
+          id: TcThemeId.tokyoNight,
+          brightness: Brightness.dark,
+          windowBg: Color(0xFF11121D),
+          toolbarBg: Color(0xFF16161E),
+          paneBgEven: Color(0xFF1A1B26),
+          paneBgOdd: Color(0xFF1F2335),
+          headerBg: Color(0xFF24283B),
+          footerBg: Color(0xFF16161E),
+          dividerColor: Color(0xFF2F3549),
+          activeBorder: Color(0xFF7AA2F7),
+          inactiveBorder: Color(0xFF292E42),
+          cursorActiveBg: Color(0xFF3D59A1),
+          cursorActiveBorder: Color(0xFF7DCFFF),
+          cursorActiveText: Color(0xFFFFFFFF),
+          cursorInactiveBg: Color(0xFF292E42),
+          selectedRowBg: Color(0xFF3B321C),
+          selectedText: Color(0xFFE0AF68),
+          primaryAccent: Color(0xFF7AA2F7),
+          secondaryAccent: Color(0xFFBB9AF7),
+          dirText: Color(0xFF7DCFFF),
+          dirIcon: Color(0xFF7AA2F7),
+          fileImportantText: Color(0xFFC0CAF5),
+          execText: Color(0xFF9ECE6A),
+          archiveText: Color(0xFFE0AF68),
+          codeText: Color(0xFF73DACA),
+          systemsCodeText: Color(0xFFFF9E64),
+          mediaText: Color(0xFFF7768E),
+          semiHighlightedText: Color(0xFFA9B1D6),
+          largeSizeText: Color(0xFFE0AF68),
+          extBadgeText: Color(0xFF7DCFFF),
+          mutedText: Color(0xFF565F89),
+          hiddenFileText: Color(0xFF444B6A),
+          dangerColor: Color(0xFFF7768E),
+        );
+
+      case TcThemeId.catppuccin:
+        return const TcThemePalette(
+          id: TcThemeId.catppuccin,
+          brightness: Brightness.dark,
+          windowBg: Color(0xFF11111B),
+          toolbarBg: Color(0xFF181825),
+          paneBgEven: Color(0xFF1E1E2E),
+          paneBgOdd: Color(0xFF252538),
+          headerBg: Color(0xFF313244),
+          footerBg: Color(0xFF181825),
+          dividerColor: Color(0xFF45475A),
+          activeBorder: Color(0xFFCBA6F7),
+          inactiveBorder: Color(0xFF313244),
+          cursorActiveBg: Color(0xFF6C4F9E),
+          cursorActiveBorder: Color(0xFFCBA6F7),
+          cursorActiveText: Color(0xFFFFFFFF),
+          cursorInactiveBg: Color(0xFF313244),
+          selectedRowBg: Color(0xFF3B3624),
+          selectedText: Color(0xFFF9E2AF),
+          primaryAccent: Color(0xFFCBA6F7),
+          secondaryAccent: Color(0xFF89B4FA),
+          dirText: Color(0xFF89DCEB),
+          dirIcon: Color(0xFF89B4FA),
+          fileImportantText: Color(0xFFCDD6F4),
+          execText: Color(0xFFA6E3A1),
+          archiveText: Color(0xFFF9E2AF),
+          codeText: Color(0xFF94E2D5),
+          systemsCodeText: Color(0xFFFAB387),
+          mediaText: Color(0xFFF5C2E7),
+          semiHighlightedText: Color(0xFFBAC2DE),
+          largeSizeText: Color(0xFFFAB387),
+          extBadgeText: Color(0xFFCBA6F7),
+          mutedText: Color(0xFF6C7086),
+          hiddenFileText: Color(0xFF585B70),
+          dangerColor: Color(0xFFF38BA8),
         );
 
       case TcThemeId.solarDay:
@@ -178,19 +261,20 @@ class TcThemePalette {
           selectedRowBg: Color(0xFFFEF3C7),
           selectedText: Color(0xFFB45309),
           primaryAccent: Color(0xFF2563EB),
-          secondaryAccent: Color(0xFF4F46E5),
-          dirText: Color(0xFF1E40AF),
+          secondaryAccent: Color(0xFF7C3AED),
+          dirText: Color(0xFF1D4ED8),
           dirIcon: Color(0xFF2563EB),
           fileImportantText: Color(0xFF0F172A),
           execText: Color(0xFF15803D),
-          archiveText: Color(0xFFC2410C),
-          codeText: Color(0xFF0F766E),
+          archiveText: Color(0xFFB45309),
+          codeText: Color(0xFF0D9488),
+          systemsCodeText: Color(0xFFC2410C),
           mediaText: Color(0xFFBE185D),
           semiHighlightedText: Color(0xFF334155),
           largeSizeText: Color(0xFFD97706),
           extBadgeText: Color(0xFF1D4ED8),
-          mutedText: Color(0xFF94A3B8),
-          hiddenFileText: Color(0xFFA1A1AA),
+          mutedText: Color(0xFF64748B),
+          hiddenFileText: Color(0xFF94A3B8),
           dangerColor: Color(0xFFDC2626),
         );
 
@@ -214,13 +298,14 @@ class TcThemePalette {
           selectedRowBg: Color(0xFF00296B),
           selectedText: Color(0xFFFFFF00),
           primaryAccent: Color(0xFF00E5FF),
-          secondaryAccent: Color(0xFFFFD60A),
-          dirText: Color(0xFFFFFFFF),
+          secondaryAccent: Color(0xFFC77DFF),
+          dirText: Color(0xFF90E0EF),
           dirIcon: Color(0xFF00E5FF),
           fileImportantText: Color(0xFFCAF0F8),
           execText: Color(0xFF52B788),
-          archiveText: Color(0xFFFF9F1C),
+          archiveText: Color(0xFFFFD166),
           codeText: Color(0xFF48CAE4),
+          systemsCodeText: Color(0xFFFF9F1C),
           mediaText: Color(0xFFFF70A6),
           semiHighlightedText: Color(0xFF90E0EF),
           largeSizeText: Color(0xFFFFD166),
@@ -257,6 +342,7 @@ class TcThemePalette {
           execText: Color(0xFF50FA7B),
           archiveText: Color(0xFFFFB86C),
           codeText: Color(0xFF8BE9FD),
+          systemsCodeText: Color(0xFFFFB86C),
           mediaText: Color(0xFFFF79C6),
           semiHighlightedText: Color(0xFFD6ACFF),
           largeSizeText: Color(0xFFFFB86C),
@@ -286,13 +372,14 @@ class TcThemePalette {
           selectedRowBg: Color(0xFF362E0D),
           selectedText: Color(0xFFFBBF24),
           primaryAccent: Color(0xFF10B981),
-          secondaryAccent: Color(0xFF14B8A6),
+          secondaryAccent: Color(0xFF38BDF8),
           dirText: Color(0xFF34D399),
           dirIcon: Color(0xFF10B981),
           fileImportantText: Color(0xFFECFDF5),
           execText: Color(0xFFA3E635),
-          archiveText: Color(0xFFFB923C),
+          archiveText: Color(0xFFF59E0B),
           codeText: Color(0xFF2DD4BF),
+          systemsCodeText: Color(0xFFFB923C),
           mediaText: Color(0xFFF472B6),
           semiHighlightedText: Color(0xFFA7F3D0),
           largeSizeText: Color(0xFFFBBF24),
@@ -304,34 +391,8 @@ class TcThemePalette {
     }
   }
 
-  /// Resolves the foreground color for a file row (Design B: one calm, high-contrast neutral color for all filenames)
-  Color resolveEntryNameColor(
-    DirEntryModel entry, {
-    required bool isActiveCursor,
-  }) {
-    if (entry.selected) return selectedText;
-    if (entry.isHidden) return hiddenFileText;
-    return fileImportantText;
-  }
-
-  /// Accent color for the inline `.ext` suffix
-  Color resolveExtColor(DirEntryModel entry, {required bool isActiveCursor}) {
-    if (entry.selected) return selectedText;
-    if (entry.isHidden) return hiddenFileText;
-    return primaryAccent;
-  }
-
-  /// Calm, readable color for the Size column
-  Color resolveSizeColor(DirEntryModel entry, {required bool isActiveCursor}) {
-    if (entry.selected) return selectedText;
-    if (entry.isParent || (entry.isDir && !entry.sizeCalculated)) {
-      return mutedText;
-    }
-    return fileImportantText;
-  }
-
-  /// Category-tinted icon color so icons carry semantic cues while filename text remains calm and neutral
-  Color resolveEntryIconColor(DirEntryModel entry) {
+  /// Resolves the semantic category color (Plan A) for icons, `.ext`, and badges
+  Color resolveCategoryColor(DirEntryModel entry) {
     if (entry.selected) return selectedText;
     if (entry.isParent) return primaryAccent;
     if (entry.isAppBundle) return execText;
@@ -340,9 +401,68 @@ class TcThemePalette {
     final ext = entry.ext.toLowerCase();
     if (_archiveExts.contains(ext)) return archiveText;
     if (_execExts.contains(ext) || entry.isExecutableScript) return execText;
+    if (_systemsExts.contains(ext)) return systemsCodeText;
     if (_codeExts.contains(ext)) return codeText;
+    if (_docConfigExts.contains(ext)) return secondaryAccent;
     if (_mediaExts.contains(ext)) return mediaText;
+    return primaryAccent;
+  }
+
+  /// Plan A Semantic Foreground: folders & app bundles get semantic color, files stay crisp high-contrast
+  Color resolveEntryNameColor(
+    DirEntryModel entry, {
+    required bool isActiveCursor,
+  }) {
+    if (entry.selected) return selectedText;
+    if (entry.isParent) return primaryAccent;
+    if (entry.isHidden) return hiddenFileText;
+    if (entry.isAppBundle) return execText;
+    if (entry.isDir) return dirText;
+    return fileImportantText;
+  }
+
+  /// Semantic accent color for the inline `.ext` suffix
+  Color resolveExtColor(DirEntryModel entry, {required bool isActiveCursor}) {
+    if (entry.selected) return selectedText;
+    if (entry.isHidden) return hiddenFileText;
+    return resolveCategoryColor(entry);
+  }
+
+  /// Heat-mapped color for the Size column (`>=100 MB` coral/pink, `>=10 MB` amber)
+  Color resolveSizeColor(DirEntryModel entry, {required bool isActiveCursor}) {
+    if (entry.selected) return selectedText;
+    if (entry.isParent || (entry.isDir && !entry.sizeCalculated)) {
+      return mutedText;
+    }
+    if (entry.size >= 100 * 1024 * 1024) return mediaText;
+    if (entry.size >= 10 * 1024 * 1024) return largeSizeText;
     return semiHighlightedText;
+  }
+
+  /// Recency-tinted color for the Modified Date column (`Today` teal, `Yesterday` bright)
+  Color resolveDateColor(DirEntryModel entry) {
+    if (entry.selected) return selectedText.withValues(alpha: 0.85);
+    if (entry.isModifiedToday) return codeText;
+    if (entry.isModifiedYesterday) return semiHighlightedText;
+    return mutedText;
+  }
+
+  /// Category-tinted icon color
+  Color resolveEntryIconColor(DirEntryModel entry) {
+    return resolveCategoryColor(entry);
+  }
+
+  /// Distinct guide rail & badge color per child directory depth (`L1..L5`)
+  Color resolveDepthColor(int depth) {
+    if (depth <= 0) return mutedText;
+    final cycle = <Color>[
+      primaryAccent,
+      secondaryAccent,
+      codeText,
+      archiveText,
+      mediaText,
+    ];
+    return cycle[(depth - 1) % cycle.length];
   }
 
   static const Set<String> _archiveExts = {
@@ -370,28 +490,50 @@ class TcThemePalette {
     'run',
   };
 
-  static const Set<String> _codeExts = {
+  static const Set<String> _systemsExts = {
     'rs',
-    'dart',
+    'c',
+    'cpp',
+    'cc',
+    'h',
+    'hpp',
+    'go',
+    'zig',
     'swift',
+  };
+
+  static const Set<String> _codeExts = {
+    'dart',
     'py',
     'js',
     'ts',
     'tsx',
     'jsx',
-    'go',
-    'c',
-    'cpp',
-    'h',
+    'html',
+    'css',
+    'scss',
+    'sql',
+    'vue',
+    'svelte',
+    'java',
+    'kt',
+    'rb',
+    'php',
+  };
+
+  static const Set<String> _docConfigExts = {
     'json',
     'yaml',
     'yml',
     'toml',
     'md',
-    'html',
-    'css',
-    'sql',
+    'txt',
+    'xml',
+    'ini',
+    'env',
     'lock',
+    'plist',
+    'csv',
   };
 
   static const Set<String> _mediaExts = {

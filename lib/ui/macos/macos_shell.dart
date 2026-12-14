@@ -1,9 +1,12 @@
-import 'dart:io';
 import 'package:flutter/cupertino.dart';
 import '../../core/models.dart';
 import '../../core/theme_palette.dart';
 import '../../state/commander_controller.dart';
 import '../../state/keyboard_handler.dart';
+import '../common/command_prompt_bar.dart';
+import '../common/drag_drop_widgets.dart';
+import '../common/file_ops_modals.dart';
+import '../common/grouped_quick_toolbar.dart';
 import '../common/open_with_overlays.dart';
 import '../common/toolbar_dropdown.dart';
 import 'macos_dialogs.dart';
@@ -26,19 +29,22 @@ class MacosCommanderShell extends StatelessWidget {
           builder: (context, _) {
             final pal = controller.palette;
             return Stack(
+              clipBehavior: Clip.none,
               children: [
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _buildTopToolbar(pal),
                     Expanded(child: _buildDualPanes(pal)),
-                    _buildActivePathPromptBar(pal),
+                    BackgroundTransferBar(controller: controller),
+                    CommandPromptBar(controller: controller),
                     _buildFunctionKeyBar(pal),
                     _buildStatusBar(pal),
                   ],
                 ),
                 FileRowContextMenuOverlay(controller: controller),
                 MacosDialogOverlay(controller: controller),
+                FallbackDragGhostOverlay(controller: controller),
               ],
             );
           },
@@ -48,48 +54,9 @@ class MacosCommanderShell extends StatelessWidget {
   }
 
   Widget _buildTopToolbar(TcThemePalette p) {
-    Widget toolBtn({
-      required IconData icon,
-      required String label,
-      required VoidCallback onPressed,
-      bool active = false,
-    }) {
-      return Padding(
-        padding: const EdgeInsets.only(right: 5),
-        child: CupertinoButton(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-          minimumSize: const Size(0, 25),
-          color: active ? p.primaryAccent : p.headerBg,
-          borderRadius: BorderRadius.circular(6),
-          onPressed: onPressed,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: 12.5,
-                color: active
-                    ? p.cursorActiveText
-                    : p.primaryAccent,
-              ),
-              const SizedBox(width: 5),
-              Text(
-                label,
-                style: TextStyle(
-                  color: active ? p.cursorActiveText : p.fileImportantText,
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
     return Container(
       height: 40,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(
         color: p.toolbarBg,
         border: Border(bottom: BorderSide(color: p.dividerColor, width: 1)),
@@ -101,85 +68,20 @@ class MacosCommanderShell extends StatelessWidget {
             size: 16,
             color: p.primaryAccent,
           ),
-          const SizedBox(width: 7),
+          const SizedBox(width: 6),
           Text(
             'FerroPane',
             style: TextStyle(
-              color: p.fileImportantText,
+              color: p.primaryAccent,
               fontSize: 13,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w800,
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 7),
           Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  toolBtn(
-                    icon: CupertinoIcons.house_fill,
-                    label: 'Home',
-                    onPressed: () => controller.navigateToPath(
-                      Platform.environment['HOME'] ?? '/Users',
-                    ),
-                  ),
-                  toolBtn(
-                    icon: CupertinoIcons.star_fill,
-                    label: 'Favorites',
-                    active:
-                        controller.activeDialog ==
-                        ActiveDialog.favoritesHotlist,
-                    onPressed: () => controller.openFavoritesHotlist(),
-                  ),
-                  toolBtn(
-                    icon: CupertinoIcons.eye_fill,
-                    label: 'Dotfiles',
-                    active: controller.showHidden,
-                    onPressed: controller.toggleHiddenFiles,
-                  ),
-                  toolBtn(
-                    icon: CupertinoIcons.search,
-                    label: 'Search',
-                    active: controller.activeDialog == ActiveDialog.fileSearch,
-                    onPressed: controller.openFileSearch,
-                  ),
-                  toolBtn(
-                    icon: CupertinoIcons.line_horizontal_3_decrease,
-                    label: 'Filter',
-                    active: controller.filterBarVisible,
-                    onPressed: controller.toggleQuickFilterBar,
-                  ),
-                  toolBtn(
-                    icon: CupertinoIcons.arrow_right_arrow_left,
-                    label: 'Sync (=)',
-                    onPressed: controller.syncOtherPaneToActive,
-                  ),
-                  toolBtn(
-                    icon: CupertinoIcons.doc_on_doc_fill,
-                    label: 'Compare',
-                    active: controller.activeDialog == ActiveDialog.deepCompare,
-                    onPressed: () => controller.openDeepCompare(),
-                  ),
-                  toolBtn(
-                    icon: CupertinoIcons.eye,
-                    label: 'QuickLook',
-                    onPressed: controller.triggerQuickLook,
-                  ),
-                  toolBtn(
-                    icon: CupertinoIcons.folder_open,
-                    label: 'Finder',
-                    onPressed: controller.revealFocusedInFinder,
-                  ),
-                  toolBtn(
-                    icon: CupertinoIcons.chevron_right_2,
-                    label: 'Terminal',
-                    onPressed: controller.openTerminalInActivePane,
-                  ),
-                ],
-              ),
-            ),
+            child: GroupedQuickToolbar(controller: controller),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
           _buildThemeAndUiDropdowns(p),
         ],
       ),
@@ -194,7 +96,7 @@ class MacosCommanderShell extends StatelessWidget {
           prefixLabel: 'Theme',
           selectedValue: controller.themeId,
           palette: p,
-          menuWidth: 185,
+          menuWidth: 195,
           items: [
             for (final t in TcThemeId.values)
               ToolbarDropdownItem<TcThemeId>(
@@ -265,7 +167,7 @@ class MacosCommanderShell extends StatelessWidget {
                   child: Container(
                     width: 2,
                     height: 36,
-                    color: p.primaryAccent.withValues(alpha: 0.6),
+                    color: p.primaryAccent.withValues(alpha: 0.65),
                   ),
                 ),
               ),
@@ -283,95 +185,65 @@ class MacosCommanderShell extends StatelessWidget {
     );
   }
 
-  Widget _buildActivePathPromptBar(TcThemePalette p) {
-    final activePath = controller.activeTab.summary.currentPath;
-    final focusedName = controller.focusedEntry?.name ?? '';
-    return GestureDetector(
-      onTap: controller.openGotoPathDialog,
-      child: Container(
-        height: 25,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        decoration: BoxDecoration(
-          color: p.headerBg,
-          border: Border(top: BorderSide(color: p.dividerColor, width: 1)),
-        ),
-        child: Row(
-          children: [
-            Text(
-              '$activePath >',
-              style: TextStyle(
-                color: p.primaryAccent,
-                fontSize: 11.5,
-                fontFamily: 'Menlo',
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                focusedName.isNotEmpty && focusedName != '..'
-                    ? focusedName
-                    : '(Click or press ⌘G to jump to any path)',
-                style: TextStyle(
-                  color: focusedName.isNotEmpty && focusedName != '..'
-                      ? p.fileImportantText
-                      : p.mutedText,
-                  fontSize: 11.5,
-                  fontFamily: 'Menlo',
-                  fontWeight: FontWeight.w400,
-                ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildFunctionKeyBar(TcThemePalette p) {
-    Widget fKeyBtn(String keyNum, String label, VoidCallback onTap) {
+    Widget fKeyBtn(
+      String keyNum,
+      String label,
+      Color accent,
+      VoidCallback onTap,
+    ) {
       return Expanded(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
-          child: CupertinoButton(
-            padding: EdgeInsets.zero,
-            minimumSize: const Size(0, 26),
-            color: p.headerBg,
-            borderRadius: BorderRadius.circular(4),
-            onPressed: onTap,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 5,
-                    vertical: 1,
-                  ),
-                  decoration: BoxDecoration(
-                    color: p.primaryAccent.withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                  child: Text(
-                    keyNum,
-                    style: TextStyle(
-                      color: p.primaryAccent,
-                      fontSize: 11.5,
-                      fontFamily: 'Menlo',
-                      fontWeight: FontWeight.w600,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            child: Container(
+              height: 26,
+              decoration: BoxDecoration(
+                color: p.headerBg,
+                borderRadius: BorderRadius.circular(4.5),
+                border: Border.all(
+                  color: accent.withValues(alpha: p.isLight ? 0.35 : 0.42),
+                  width: 1,
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                    child: Text(
+                      keyNum,
+                      style: TextStyle(
+                        color: accent,
+                        fontSize: 11,
+                        fontFamily: 'Menlo',
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  label,
-                  style: TextStyle(
-                    color: p.fileImportantText,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w500,
+                  const SizedBox(width: 5),
+                  Flexible(
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        color: p.fileImportantText,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -387,19 +259,31 @@ class MacosCommanderShell extends StatelessWidget {
       ),
       child: Row(
         children: [
-          fKeyBtn('F2', 'Rename', controller.startInlineRename),
-          fKeyBtn('F3', 'View (mmap)', controller.openLister),
+          fKeyBtn(
+            'F2',
+            'Rename',
+            p.secondaryAccent,
+            controller.startInlineRename,
+          ),
+          fKeyBtn('F3', 'View (mmap)', p.dirText, controller.openLister),
           fKeyBtn(
             'F4',
-            'Open With ▾',
-            () => controller.triggerSmartF4(forcePicker: true),
+            'Edit ▾',
+            p.execText,
+            () => controller.triggerSmartF4(forcePicker: false),
           ),
-          fKeyBtn('F5', 'Copy (APFS)', controller.openCopyDialog),
-          fKeyBtn('F6', 'Move', controller.openMoveDialog),
-          fKeyBtn('F7', 'MkDir', controller.openMkdirDialog),
+          fKeyBtn(
+            'F5',
+            'Copy (APFS)',
+            p.primaryAccent,
+            controller.openCopyDialog,
+          ),
+          fKeyBtn('F6', 'Move', p.archiveText, controller.openMoveDialog),
+          fKeyBtn('F7', 'MkDir', p.codeText, controller.openMkdirDialog),
           fKeyBtn(
             'F8',
             'Trash',
+            p.dangerColor,
             () => controller.openDeleteDialog(useTrash: true),
           ),
         ],

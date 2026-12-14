@@ -1,10 +1,15 @@
 import 'package:flutter/cupertino.dart';
-import '../../core/models.dart';
 import '../../state/commander_controller.dart';
+import '../common/content_diff_modal.dart';
 import '../common/deep_compare_modal.dart';
+import '../common/default_apps_modal.dart';
 import '../common/favorites_hotlist_modal.dart';
+import '../common/file_ops_modals.dart';
 import '../common/file_search_modal.dart';
+import '../common/lister_modal.dart';
 import '../common/open_with_overlays.dart';
+import '../common/quick_toolbar_customizer_modal.dart';
+import '../common/remote_vfs_modal.dart';
 
 class MacosDialogOverlay extends StatelessWidget {
   final CommanderController controller;
@@ -28,78 +33,121 @@ class MacosDialogOverlay extends StatelessWidget {
   }
 
   Widget _buildDialogCard(CommanderController ctrl) {
-    if (ctrl.activeDialog == ActiveDialog.lister) {
-      return _buildListerSheet(ctrl);
-    }
-    if (ctrl.activeDialog == ActiveDialog.openWithPalette) {
-      return OpenWithPaletteCard(controller: ctrl);
-    }
-    if (ctrl.activeDialog == ActiveDialog.favoritesHotlist) {
-      return FavoritesHotlistModal(controller: ctrl);
-    }
-    if (ctrl.activeDialog == ActiveDialog.fileSearch) {
-      return FileSearchModal(controller: ctrl);
-    }
-    if (ctrl.activeDialog == ActiveDialog.deepCompare) {
-      return DeepCompareModal(controller: ctrl);
+    switch (ctrl.activeDialog) {
+      case ActiveDialog.lister:
+        return ListerModal(controller: ctrl);
+      case ActiveDialog.openWithPalette:
+        return OpenWithPaletteCard(controller: ctrl);
+      case ActiveDialog.defaultApps:
+        return DefaultAppsModal(controller: ctrl);
+      case ActiveDialog.favoritesHotlist:
+        return FavoritesHotlistModal(controller: ctrl);
+      case ActiveDialog.fileSearch:
+        return FileSearchModal(controller: ctrl);
+      case ActiveDialog.deepCompare:
+        return DeepCompareModal(controller: ctrl);
+      case ActiveDialog.contentDiff:
+        return ContentDiffModal(controller: ctrl);
+      case ActiveDialog.overwriteConflict:
+        return OverwriteConflictModal(controller: ctrl);
+      case ActiveDialog.packArchive:
+        return ArchivePackModal(controller: ctrl);
+      case ActiveDialog.unpackArchive:
+        return ArchiveUnpackModal(controller: ctrl);
+      case ActiveDialog.attributesModal:
+        return AttributesPermissionsModal(controller: ctrl);
+      case ActiveDialog.checksumModal:
+        return ChecksumModal(controller: ctrl);
+      case ActiveDialog.remoteConnections:
+        return RemoteVfsModal(controller: ctrl);
+      case ActiveDialog.customizeToolbar:
+        return QuickToolbarCustomizerModal(controller: ctrl);
+      default:
+        break;
     }
 
+    final p = ctrl.palette;
     final targets = ctrl.getActionTargetPaths();
     String title = '';
     String subtitle = '';
     String primaryLabel = 'OK (Enter)';
+    Color accentColor = p.primaryAccent;
     bool isDestructive = false;
     bool showInput = true;
+    bool supportsBackgroundQueue = false;
 
     switch (ctrl.activeDialog) {
       case ActiveDialog.copyConfirm:
         title = 'F5 — Copy ${targets.length} item(s)';
         subtitle = 'Copy selected item(s) (APFS clonefile/copyfile) to:';
         primaryLabel = 'Copy (Enter)';
+        accentColor = p.primaryAccent;
+        supportsBackgroundQueue = true;
         break;
       case ActiveDialog.moveConfirm:
         title = 'F6 — Move / Rename ${targets.length} item(s)';
         subtitle = 'Move or rename selected item(s) to:';
         primaryLabel = 'Move (Enter)';
+        accentColor = p.archiveText;
+        supportsBackgroundQueue = true;
         break;
       case ActiveDialog.mkdirPrompt:
         title = 'F7 — Create New Folder';
         subtitle = 'In ${ctrl.activeTab.summary.currentPath}:';
         primaryLabel = 'Create (Enter)';
+        accentColor = p.codeText;
+        break;
+      case ActiveDialog.createFilePrompt:
+        title = 'Shift+F4 — Create & Edit New File';
+        subtitle =
+            'Enter filename or nested path in ${ctrl.activeTab.summary.currentPath}:';
+        primaryLabel = 'Create File (Enter)';
+        accentColor = p.execText;
         break;
       case ActiveDialog.deleteConfirm:
         showInput = false;
         isDestructive = true;
+        supportsBackgroundQueue = true;
+        accentColor = p.dangerColor;
         title = ctrl.deleteUseTrash
             ? 'F8 — Move ${targets.length} item(s) to macOS Trash?'
             : 'Shift+F8 — Permanently Delete ${targets.length} item(s)?';
-        subtitle = targets.take(4).join('\n') +
+        subtitle =
+            targets.take(4).join('\n') +
             (targets.length > 4 ? '\n...and ${targets.length - 4} more' : '');
         primaryLabel = ctrl.deleteUseTrash
             ? 'Move to Trash (Enter)'
             : 'Delete Forever (Enter)';
         break;
       case ActiveDialog.selectPattern:
-        title = 'Select Files by Pattern (+)';
-        subtitle = 'Enter wildcard pattern (e.g. *.dart, *.rs, *test*):';
-        primaryLabel = 'Select (Enter)';
+        title = ctrl.patternSelectMode
+            ? 'Select Files & Folders by Pattern (+)'
+            : 'Unselect Files & Folders by Pattern (-)';
+        subtitle = 'Enter wildcard mask(s), e.g. *.dart; *.rs, *test*, or *.*:';
+        primaryLabel = ctrl.patternSelectMode
+            ? 'Select (Enter)'
+            : 'Unselect (Enter)';
+        accentColor = ctrl.patternSelectMode
+            ? p.secondaryAccent
+            : p.archiveText;
         break;
       case ActiveDialog.gotoPath:
         title = 'Go to Directory (Cmd+G)';
         subtitle = 'Enter directory path:';
         primaryLabel = 'Open (Enter)';
+        accentColor = p.primaryAccent;
         break;
       default:
         break;
     }
 
     return Container(
-      width: 480,
+      width: 520,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFF25262B),
+        color: p.toolbarBg,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF42454F), width: 1),
+        border: Border.all(color: accentColor, width: 1.5),
         boxShadow: const [
           BoxShadow(
             color: Color(0xAA000000),
@@ -114,17 +162,17 @@ class MacosDialogOverlay extends StatelessWidget {
         children: [
           Text(
             title,
-            style: const TextStyle(
-              color: Color(0xFFF2F3F5),
+            style: TextStyle(
+              color: isDestructive ? p.dangerColor : p.fileImportantText,
               fontSize: 15,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 8),
           Text(
             subtitle,
-            style: const TextStyle(
-              color: Color(0xFFA6AAB4),
+            style: TextStyle(
+              color: p.semiHighlightedText,
               fontSize: 12,
               fontFamily: 'Menlo',
             ),
@@ -135,16 +183,16 @@ class MacosDialogOverlay extends StatelessWidget {
               controller: ctrl.dialogTextController,
               focusNode: ctrl.dialogInputFocusNode,
               autofocus: true,
-              style: const TextStyle(
-                color: Color(0xFFF2F3F5),
+              style: TextStyle(
+                color: p.fileImportantText,
                 fontSize: 13,
                 fontFamily: 'Menlo',
               ),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
-                color: const Color(0xFF18191C),
+                color: p.paneBgEven,
                 borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: const Color(0xFF0A84FF), width: 1),
+                border: Border.all(color: accentColor, width: 1.3),
               ),
               onSubmitted: (_) => ctrl.confirmActiveDialog(),
             ),
@@ -155,210 +203,58 @@ class MacosDialogOverlay extends StatelessWidget {
             children: [
               CupertinoButton(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
+                  horizontal: 12,
                   vertical: 6,
                 ),
                 minimumSize: const Size(0, 28),
-                color: const Color(0xFF383A42),
+                color: p.headerBg,
                 onPressed: ctrl.closeDialog,
-                child: const Text(
-                  'Cancel (Esc)',
-                  style: TextStyle(color: Color(0xFFE0E2E8), fontSize: 12),
-                ),
-              ),
-              const SizedBox(width: 10),
-              CupertinoButton(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 6,
-                ),
-                minimumSize: const Size(0, 28),
-                color: isDestructive
-                    ? const Color(0xFFFF453A)
-                    : const Color(0xFF0A84FF),
-                onPressed: ctrl.confirmActiveDialog,
                 child: Text(
-                  primaryLabel,
-                  style: const TextStyle(
-                    color: CupertinoColors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  'Cancel (Esc)',
+                  style: TextStyle(color: p.fileImportantText, fontSize: 12),
                 ),
               ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildListerSheet(CommanderController ctrl) {
-    final slice = ctrl.listerSlice;
-    if (slice == null) return const SizedBox.shrink();
-
-    return Container(
-      width: 960,
-      height: 640,
-      decoration: BoxDecoration(
-        color: const Color(0xFF1A1B1E),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF3E414A), width: 1),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0xCC000000),
-            blurRadius: 32,
-            offset: Offset(0, 14),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: const BoxDecoration(
-              color: Color(0xFF25262B),
-              borderRadius: BorderRadius.vertical(top: Radius.circular(11)),
-              border: Border(
-                bottom: BorderSide(color: Color(0xFF383A42), width: 1),
-              ),
-            ),
-            child: Row(
-              children: [
-                const Icon(
-                  CupertinoIcons.doc_text_search,
-                  size: 16,
-                  color: Color(0xFF0A84FF),
-                ),
+              if (supportsBackgroundQueue) ...[
                 const SizedBox(width: 8),
-                Expanded(
+                CupertinoButton(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  minimumSize: const Size(0, 28),
+                  color: p.paneBgOdd,
+                  onPressed: ctrl.queueActiveDialogInBackground,
                   child: Text(
-                    'Lister (F3 mmap) — ${slice.filePath} (${formatBytes(slice.fileSize)})',
-                    style: const TextStyle(
-                      color: Color(0xFFF2F3F5),
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      fontFamily: 'Menlo',
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                CupertinoSlidingSegmentedControl<bool>(
-                  groupValue: ctrl.listerHexMode,
-                  backgroundColor: const Color(0xFF18191C),
-                  thumbColor: const Color(0xFF0A84FF),
-                  children: const {
-                    false: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 10),
-                      child: Text(
-                        '1: Text',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          color: CupertinoColors.white,
-                        ),
-                      ),
-                    ),
-                    true: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 10),
-                      child: Text(
-                        '3: Hex',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          color: CupertinoColors.white,
-                        ),
-                      ),
-                    ),
-                  },
-                  onValueChanged: (v) {
-                    if (v != null) ctrl.setListerMode(hex: v);
-                  },
-                ),
-                const SizedBox(width: 10),
-                CupertinoButton(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  minimumSize: const Size(0, 24),
-                  color: const Color(0xFF383A42),
-                  onPressed: () => ctrl.pageLister(-16384),
-                  child: const Text(
-                    '◀ Prev',
+                    'F2 Queue',
                     style: TextStyle(
-                      fontSize: 11,
-                      color: CupertinoColors.white,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                CupertinoButton(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  minimumSize: const Size(0, 24),
-                  color: const Color(0xFF383A42),
-                  onPressed: () => ctrl.pageLister(16384),
-                  child: const Text(
-                    'Next ▶',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: CupertinoColors.white,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                CupertinoButton(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  minimumSize: const Size(0, 24),
-                  color: const Color(0xFFFF453A),
-                  onPressed: ctrl.closeDialog,
-                  child: const Text(
-                    'Close (Esc/Enter)',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: CupertinoColors.white,
+                      color: p.secondaryAccent,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
               ],
-            ),
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(14),
-              child: Text(
-                slice.error ?? slice.content,
-                style: const TextStyle(
-                  color: Color(0xFFD9DCE3),
-                  fontSize: 12,
-                  height: 1.4,
-                  fontFamily: 'Menlo',
+              const SizedBox(width: 8),
+              CupertinoButton(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 15,
+                  vertical: 6,
+                ),
+                minimumSize: const Size(0, 28),
+                color: isDestructive ? p.dangerColor : accentColor,
+                onPressed: ctrl.confirmActiveDialog,
+                child: Text(
+                  primaryLabel,
+                  style: TextStyle(
+                    color: isDestructive
+                        ? CupertinoColors.white
+                        : p.cursorActiveText,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            decoration: const BoxDecoration(
-              color: Color(0xFF212226),
-              borderRadius: BorderRadius.vertical(bottom: Radius.circular(11)),
-              border: Border(
-                top: BorderSide(color: Color(0xFF34363E), width: 1),
-              ),
-            ),
-            child: Text(
-              'Offset: ${slice.offset} / ${slice.fileSize} bytes  |  Keys: [1] Text  [3] Hex  [PgUp/PgDn] Scroll  [Esc/Enter/F3] Close',
-              style: const TextStyle(
-                color: Color(0xFF8F94A0),
-                fontSize: 11,
-                fontFamily: 'Menlo',
-              ),
-            ),
+            ],
           ),
         ],
       ),

@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to create or update (e.g. v1.4.0)'
+        description: 'Release tag to create or update (e.g. v1.6.0)'
         required: false
-        default: 'v1.4.0'
+        default: 'v1.6.0'
 
 permissions:
   contents: write
@@ -70,16 +70,17 @@ jobs:
           cd rust
           cargo test --release
 
-      - name: Build, Sign & Notarize .dmg and .zip
+      - name: Build, Sign & Notarize .pkg, .dmg and .zip
         env:
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_INSTALLER_IDENTITY: ${{ secrets.APPLE_INSTALLER_IDENTITY }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
         run: |
           flutter config --enable-macos-desktop
           flutter pub get
-          chmod +x scripts/run_macos_no_xcode.sh scripts/package_release.sh
+          chmod +x scripts/run_macos_no_xcode.sh scripts/package_release.sh scripts/build_installer.sh
           ./scripts/package_release.sh
 
       - name: Clean up Ephemeral Keychain
@@ -92,6 +93,7 @@ jobs:
         with:
           name: FerroPane-macos-arm64
           path: |
+            build/dist/FerroPane-macos-arm64.pkg
             build/dist/FerroPane-macos-arm64.dmg
             build/dist/FerroPane-macos-arm64.zip
             build/dist/SHA256SUMS.txt
@@ -104,7 +106,7 @@ jobs:
           elif [[ "${{ github.ref_type }}" == "tag" ]]; then
             TAG="${{ github.ref_name }}"
           else
-            TAG="v1.4.0"
+            TAG="v1.6.0"
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
@@ -114,17 +116,20 @@ jobs:
           TAG: ${{ steps.release_meta.outputs.tag }}
         run: |
           NOTES="### Download FerroPane for macOS (Apple Silicon M1/M2/M3/M4)
-          - **Signed & Apple-Notarized Installer Disk Image:** \`FerroPane-macos-arm64.dmg\` (Open and drag \`FerroPane.app\` to \`Applications\`)
+          - **Native macOS Wizard Installer:** \`FerroPane-macos-arm64.pkg\` (Installs \`/Applications/FerroPane.app\` + \`ferropane\` CLI launcher)
+          - **Signed & Apple-Notarized Disk Image:** \`FerroPane-macos-arm64.dmg\` (Open and drag \`FerroPane.app\` to \`Applications\`)
           - **Signed & Apple-Notarized Zip Archive:** \`FerroPane-macos-arm64.zip\`"
 
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" \
+              build/dist/FerroPane-macos-arm64.pkg \
               build/dist/FerroPane-macos-arm64.dmg \
               build/dist/FerroPane-macos-arm64.zip \
               build/dist/SHA256SUMS.txt \
               --clobber
           else
             gh release create "$TAG" \
+              build/dist/FerroPane-macos-arm64.pkg \
               build/dist/FerroPane-macos-arm64.dmg \
               build/dist/FerroPane-macos-arm64.zip \
               build/dist/SHA256SUMS.txt \
